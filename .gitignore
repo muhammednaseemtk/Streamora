@@ -1,0 +1,15 @@
+# Dependencies & build output (must be installed per target OS on Vercel Linux)
+node_modules/
+dist/
+.vercel/
+
+# Logs & OS clutter
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local env files
+.env
+.env.local
+.env.*.local
