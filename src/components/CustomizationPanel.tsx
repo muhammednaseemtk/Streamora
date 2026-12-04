@@ -1,0 +1,1176 @@
+import React, { useRef, useState } from 'react';
+import {
+  Circle,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  MousePointerClick,
+  Palette,
+  RefreshCw,
+  Sliders,
+  Sparkles,
+  Square,
+  Trash2,
+  Type,
+  Users,
+  Video,
+} from 'lucide-react';
+import { KICK_GREEN } from '../data/templates';
+import { formatFollowerNumber, processProfileImageFile } from '../utils/imageUtils';
+import type {
+  AnimationEffects,
+  EntranceAnimation,
+  ExitAnimation,
+  OverlayProject,
+} from '../types/overlay';
+
+export type EditorTab = 'identity' | 'motion' | 'export';
+
+interface CustomizationPanelProps {
+  project: OverlayProject;
+  onUpdateProject: (updater: (prev: OverlayProject) => OverlayProject) => void;
+  activeTab: EditorTab;
+  onSelectTab: (tab: EditorTab) => void;
+  exportSlot: React.ReactNode;
+}
+
+const ENTRANCE_OPTIONS: Array<{ id: EntranceAnimation; label: string }> = [
+  { id: 'slide-left', label: 'Slide from Left' },
+  { id: 'slide-right', label: 'Slide from Right' },
+  { id: 'fade-in', label: 'Fade In' },
+  { id: 'scale-reveal', label: 'Scale Reveal' },
+  { id: 'smooth-zoom', label: 'Smooth Zoom' },
+  { id: 'text-reveal', label: 'Text Reveal' },
+];
+
+const EXIT_OPTIONS: Array<{ id: ExitAnimation; label: string }> = [
+  { id: 'none', label: 'No Exit' },
+  { id: 'fade-out', label: 'Fade Out' },
+  { id: 'slide-left', label: 'Slide Left' },
+  { id: 'slide-right', label: 'Slide Right' },
+  { id: 'scale-out', label: 'Scale Out' },
+];
+
+const EFFECT_TOGGLES: Array<{ key: keyof AnimationEffects; label: string }> = [
+  { key: 'neonGlow', label: 'Neon Glow' },
+  { key: 'borderAnimation', label: 'Border Animation' },
+  { key: 'textReveal', label: 'Text Reveal' },
+  { key: 'pulseEffect', label: 'Pulse Effect' },
+  { key: 'rotatingLight', label: 'Rotating Light' },
+  { key: 'counterAnimation', label: 'Counter Animation' },
+];
+
+const ACCENT_SWATCHES = ['#53FC18', '#00F0FF', '#A855F7', '#F97316', '#EF4444', '#FACC15'];
+
+function VisibilityToggle({
+  visible,
+  onToggle,
+  label,
+}: {
+  visible: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={visible ? `Hide ${label}` : `Show ${label}`}
+      aria-label={visible ? `Hide ${label}` : `Show ${label}`}
+      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold border transition cursor-pointer ${
+        visible
+          ? 'bg-[#53FC18]/12 border-[#53FC18]/35 text-[#53FC18]'
+          : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+      }`}
+    >
+      {visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+      <span>{visible ? 'Shown' : 'Hidden'}</span>
+    </button>
+  );
+}
+
+export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
+  project,
+  onUpdateProject,
+  activeTab,
+  onSelectTab,
+  exportSlot,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [processingImage, setProcessingImage] = useState(false);
+
+  const handleImageFile = async (file: File | undefined) => {
+    if (!file) return;
+    setImageError(null);
+    setProcessingImage(true);
+    try {
+      const processed = await processProfileImageFile(file);
+      onUpdateProject((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          dataUrl: processed.dataUrl,
+          fileName: processed.fileName,
+          visible: true,
+        },
+        updatedAt: new Date().toISOString(),
+      }));
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : 'Failed to load image.');
+    } finally {
+      setProcessingImage(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl bg-[#14191D] border border-white/10 overflow-hidden flex flex-col">
+      {/* Studio Tabs */}
+      <div className="grid grid-cols-3 border-b border-white/10 bg-[#101418] p-1.5 gap-1.5">
+        {[
+          { id: 'identity' as const, label: 'Identity', icon: Type },
+          { id: 'motion' as const, label: 'Motion & FX', icon: Sparkles },
+          { id: 'export' as const, label: 'Export', icon: Video },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onSelectTab(tab.id)}
+              data-testid={`editor-tab-${tab.id}`}
+              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition cursor-pointer ${
+                active
+                  ? 'bg-[#53FC18] text-[#090B0D] shadow-[0_0_16px_rgba(83,252,24,0.28)]'
+                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content */}
+      <div className="p-4 sm:p-5 space-y-5 overflow-y-auto max-h-[760px]">
+        {activeTab === 'identity' && (
+          <>
+            {/* A. PROFILE IMAGE */}
+            <section className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ImagePlus className="h-4 w-4 text-[#53FC18]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                    Profile Image
+                  </h3>
+                </div>
+                <VisibilityToggle
+                  visible={project.profile.visible}
+                  label="Profile Image"
+                  onToggle={() =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      profile: { ...p.profile, visible: !p.profile.visible },
+                    }))
+                  }
+                />
+              </div>
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  void handleImageFile(e.dataTransfer.files?.[0]);
+                }}
+                className={`rounded-xl border-2 border-dashed p-3.5 transition ${
+                  dragOver
+                    ? 'border-[#53FC18] bg-[#53FC18]/10'
+                    : 'border-white/15 bg-[#14191D]/60 hover:border-white/30'
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                  className="hidden"
+                  data-testid="profile-image-input"
+                  onChange={(e) => {
+                    const selected = e.target.files?.[0];
+                    e.target.value = '';
+                    void handleImageFile(selected);
+                  }}
+                />
+
+                {project.profile.dataUrl ? (
+                  <div className="flex items-center gap-3.5">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden checkerboard-backdrop-sm border border-[#53FC18]/50 rounded-xl">
+                      <img
+                        src={project.profile.dataUrl}
+                        alt="Uploaded channel avatar"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-white">
+                        {project.profile.fileName || 'profile-image.png'}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Alpha transparency preserved • Local only
+                      </p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/15 cursor-pointer"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Replace
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateProject((p) => ({
+                              ...p,
+                              profile: {
+                                ...p.profile,
+                                dataUrl: null,
+                                fileName: null,
+                              },
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-500/15 border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-300 hover:bg-red-500/25 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full flex flex-col items-center justify-center py-3 text-center cursor-pointer"
+                  >
+                    <ImagePlus className="h-6 w-6 text-[#53FC18] mb-1.5" />
+                    <span className="text-xs font-semibold text-white">
+                      {processingImage
+                        ? 'Optimizing image...'
+                        : 'Click or drag & drop profile image'}
+                    </span>
+                    <span className="text-[11px] text-slate-400 mt-0.5">
+                      Supports JPG, PNG, WEBP & Transparent PNGs
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {imageError && (
+                <p className="text-xs text-red-400 font-medium">{imageError}</p>
+              )}
+
+              {/* Crop Shape & Framing */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      profile: { ...p.profile, cropShape: 'circle' },
+                    }))
+                  }
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold border transition cursor-pointer ${
+                    project.profile.cropShape === 'circle'
+                      ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                      : 'bg-white/5 border-white/10 text-slate-300'
+                  }`}
+                >
+                  <Circle className="h-3.5 w-3.5" />
+                  <span>Circular</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      profile: { ...p.profile, cropShape: 'square' },
+                    }))
+                  }
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold border transition cursor-pointer ${
+                    project.profile.cropShape === 'square'
+                      ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                      : 'bg-white/5 border-white/10 text-slate-300'
+                  }`}
+                >
+                  <Square className="h-3.5 w-3.5" />
+                  <span>Square</span>
+                </button>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-slate-400">Zoom</span>
+                  <span className="font-mono text-slate-200">
+                    {project.profile.zoom.toFixed(2)}×
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.6}
+                  max={2.6}
+                  step={0.05}
+                  value={project.profile.zoom}
+                  onChange={(e) =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      profile: { ...p.profile, zoom: parseFloat(e.target.value) },
+                    }))
+                  }
+                  className="studio-slider w-full"
+                />
+
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                      <span>Pan X</span>
+                      <span className="font-mono">{project.profile.offsetX}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      step={2}
+                      value={project.profile.offsetX}
+                      onChange={(e) =>
+                        onUpdateProject((p) => ({
+                          ...p,
+                          profile: {
+                            ...p.profile,
+                            offsetX: parseInt(e.target.value, 10),
+                          },
+                        }))
+                      }
+                      className="studio-slider w-full"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                      <span>Pan Y</span>
+                      <span className="font-mono">{project.profile.offsetY}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      step={2}
+                      value={project.profile.offsetY}
+                      onChange={(e) =>
+                        onUpdateProject((p) => ({
+                          ...p,
+                          profile: {
+                            ...p.profile,
+                            offsetY: parseInt(e.target.value, 10),
+                          },
+                        }))
+                      }
+                      className="studio-slider w-full"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* B. KICK USERNAME */}
+            <section className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Type className="h-4 w-4 text-[#53FC18]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                    Kick Username
+                  </h3>
+                </div>
+                <VisibilityToggle
+                  visible={project.username.visible}
+                  label="Username"
+                  onToggle={() =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      username: { ...p.username, visible: !p.username.visible },
+                    }))
+                  }
+                />
+              </div>
+
+              <input
+                type="text"
+                value={project.username.text}
+                onChange={(e) =>
+                  onUpdateProject((p) => ({
+                    ...p,
+                    username: { ...p.username, text: e.target.value },
+                  }))
+                }
+                placeholder="darkking00716"
+                data-testid="username-input"
+                className="w-full rounded-xl bg-[#14191D] border border-white/15 px-3.5 py-2.5 text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-[#53FC18]"
+              />
+
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1">
+                  <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Font Size</span>
+                    <span className="font-mono">{project.username.fontSize}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={24}
+                    max={64}
+                    step={1}
+                    value={project.username.fontSize}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        username: {
+                          ...p.username,
+                          fontSize: parseInt(e.target.value, 10),
+                        },
+                      }))
+                    }
+                    className="studio-slider w-full"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 pt-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        username: { ...p.username, bold: !p.username.bold },
+                      }))
+                    }
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-extrabold border cursor-pointer ${
+                      project.username.bold
+                        ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                        : 'bg-white/5 border-white/10 text-slate-400'
+                    }`}
+                  >
+                    B
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        username: { ...p.username, uppercase: !p.username.uppercase },
+                      }))
+                    }
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-bold border cursor-pointer ${
+                      project.username.uppercase
+                        ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                        : 'bg-white/5 border-white/10 text-slate-400'
+                    }`}
+                  >
+                    AA
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* C. FOLLOWER COUNT */}
+            <section className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-[#53FC18]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                    Follower Count
+                  </h3>
+                </div>
+                <VisibilityToggle
+                  visible={project.followers.visible}
+                  label="Follower Count"
+                  onToggle={() =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      followers: { ...p.followers, visible: !p.followers.visible },
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    Count
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={999999999}
+                    value={project.followers.count}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value || '0', 10);
+                      onUpdateProject((p) => ({
+                        ...p,
+                        followers: {
+                          ...p.followers,
+                          count: Number.isNaN(val) ? 0 : Math.max(0, val),
+                        },
+                      }));
+                    }}
+                    data-testid="follower-count-input"
+                    className="w-full rounded-xl bg-[#14191D] border border-white/15 px-3 py-2 text-sm font-mono font-semibold text-white focus:outline-none focus:border-[#53FC18]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    Label
+                  </label>
+                  <input
+                    type="text"
+                    value={project.followers.label}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        followers: { ...p.followers, label: e.target.value },
+                      }))
+                    }
+                    placeholder="Followers"
+                    className="w-full rounded-xl bg-[#14191D] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-[#53FC18]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span>
+                  Preview:{' '}
+                  <strong className="text-white font-mono">
+                    {formatFollowerNumber(
+                      project.followers.count,
+                      project.followers.commaFormat
+                    )}{' '}
+                    {project.followers.label}
+                  </strong>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex items-center gap-2 rounded-lg bg-[#14191D] border border-white/10 px-2.5 py-2 text-xs text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={project.followers.commaFormat}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        followers: { ...p.followers, commaFormat: e.target.checked },
+                      }))
+                    }
+                    className="accent-[#53FC18]"
+                  />
+                  <span>Comma Format</span>
+                </label>
+
+                <label className="flex items-center gap-2 rounded-lg bg-[#14191D] border border-white/10 px-2.5 py-2 text-xs text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={project.followers.animateCountUp}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        followers: { ...p.followers, animateCountUp: e.target.checked },
+                      }))
+                    }
+                    className="accent-[#53FC18]"
+                  />
+                  <span>Count-Up Effect</span>
+                </label>
+              </div>
+            </section>
+
+            {/* D. FOLLOW BUTTON */}
+            <section className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <MousePointerClick className="h-4 w-4 text-[#53FC18]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                    Follow Button
+                  </h3>
+                </div>
+                <VisibilityToggle
+                  visible={project.followButton.visible}
+                  label="Follow Button"
+                  onToggle={() =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      followButton: {
+                        ...p.followButton,
+                        visible: !p.followButton.visible,
+                      },
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={project.followButton.text}
+                  onChange={(e) =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      followButton: { ...p.followButton, text: e.target.value },
+                    }))
+                  }
+                  placeholder="FOLLOW"
+                  className="flex-1 rounded-xl bg-[#14191D] border border-white/15 px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-[#53FC18]"
+                />
+                {['FOLLOW', 'FOLLOW ME'].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        followButton: { ...p.followButton, text: preset },
+                      }))
+                    }
+                    className="rounded-xl bg-white/5 border border-white/10 px-2.5 text-[11px] font-bold text-slate-300 hover:border-[#53FC18]/50 hover:text-[#53FC18] cursor-pointer"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {(['pill', 'rounded', 'square'] as const).map((shape) => (
+                  <button
+                    key={shape}
+                    type="button"
+                    onClick={() =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        followButton: { ...p.followButton, shape },
+                      }))
+                    }
+                    className={`rounded-lg py-1.5 text-xs font-semibold capitalize border cursor-pointer ${
+                      project.followButton.shape === shape
+                        ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                        : 'bg-white/5 border-white/10 text-slate-300'
+                    }`}
+                  >
+                    {shape}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex items-center gap-2 rounded-lg bg-[#14191D] border border-white/10 px-2.5 py-2 text-xs text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={project.followButton.glow}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        followButton: { ...p.followButton, glow: e.target.checked },
+                      }))
+                    }
+                    className="accent-[#53FC18]"
+                  />
+                  <span>Neon Glow</span>
+                </label>
+
+                <label className="flex items-center gap-2 rounded-lg bg-[#14191D] border border-white/10 px-2.5 py-2 text-xs text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={project.followButton.pulse}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        followButton: { ...p.followButton, pulse: e.target.checked },
+                      }))
+                    }
+                    className="accent-[#53FC18]"
+                  />
+                  <span>Pulse Motion</span>
+                </label>
+              </div>
+            </section>
+
+            {/* E. CHANNEL DETAILS */}
+            <section className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sliders className="h-4 w-4 text-[#53FC18]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                    Channel Details
+                  </h3>
+                </div>
+                <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={project.details.showKickBadge}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        details: { ...p.details, showKickBadge: e.target.checked },
+                      }))
+                    }
+                    className="accent-[#53FC18]"
+                  />
+                  <span>Kick Badge</span>
+                </label>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={project.details.title}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        details: { ...p.details, title: e.target.value },
+                      }))
+                    }
+                    placeholder="Channel Title (e.g. LIVE ON KICK)"
+                    className="flex-1 rounded-xl bg-[#14191D] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#53FC18]"
+                  />
+                  <VisibilityToggle
+                    visible={project.details.showTitle}
+                    label="Channel Title"
+                    onToggle={() =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        details: { ...p.details, showTitle: !p.details.showTitle },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={project.details.subtitle}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        details: { ...p.details, subtitle: e.target.value },
+                      }))
+                    }
+                    placeholder="Subtitle (e.g. Daily FPS & Variety)"
+                    className="flex-1 rounded-xl bg-[#14191D] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#53FC18]"
+                  />
+                  <VisibilityToggle
+                    visible={project.details.showSubtitle}
+                    label="Subtitle"
+                    onToggle={() =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        details: { ...p.details, showSubtitle: !p.details.showSubtitle },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={project.details.socialUsername}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        details: { ...p.details, socialUsername: e.target.value },
+                      }))
+                    }
+                    placeholder="Social (@username)"
+                    className="flex-1 rounded-xl bg-[#14191D] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#53FC18]"
+                  />
+                  <VisibilityToggle
+                    visible={project.details.showSocial}
+                    label="Social Handle"
+                    onToggle={() =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        details: { ...p.details, showSocial: !p.details.showSocial },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            </section>
+          </>
+        )}
+
+        {activeTab === 'motion' && (
+          <>
+            {/* Entrance & Exit Animation */}
+            <section className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3.5">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#53FC18]" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                  Entrance & Exit Choreography
+                </h3>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1.5">
+                  Entrance Style
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {ENTRANCE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateProject((p) => ({
+                          ...p,
+                          animation: { ...p.animation, entrance: opt.id },
+                        }))
+                      }
+                      className={`rounded-lg px-2.5 py-2 text-xs font-semibold border text-left transition cursor-pointer ${
+                        project.animation.entrance === opt.id
+                          ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                          : 'bg-[#14191D] border-white/10 text-slate-300 hover:border-white/25'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1.5">
+                  Exit Style
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {EXIT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateProject((p) => ({
+                          ...p,
+                          animation: { ...p.animation, exit: opt.id },
+                        }))
+                      }
+                      className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold border text-center transition cursor-pointer ${
+                        project.animation.exit === opt.id
+                          ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                          : 'bg-[#14191D] border-white/10 text-slate-300'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Visual Effects */}
+            <section className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                Animation Effects
+              </h3>
+              <div className="grid grid-cols-2 gap-2">
+                {EFFECT_TOGGLES.map((fx) => {
+                  const enabled = project.animation.effects[fx.key];
+                  return (
+                    <label
+                      key={fx.key}
+                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium cursor-pointer transition ${
+                        enabled
+                          ? 'bg-[#53FC18]/10 border-[#53FC18]/45 text-white'
+                          : 'bg-[#14191D] border-white/10 text-slate-400'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        onChange={(e) =>
+                          onUpdateProject((p) => ({
+                            ...p,
+                            animation: {
+                              ...p.animation,
+                              effects: {
+                                ...p.animation.effects,
+                                [fx.key]: e.target.checked,
+                              },
+                            },
+                          }))
+                        }
+                        className="accent-[#53FC18]"
+                      />
+                      <span>{fx.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Timing & Loop */}
+            <section className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                  Timing & Loop
+                </h3>
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={project.animation.loop}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        animation: { ...p.animation, loop: e.target.checked },
+                      }))
+                    }
+                    className="accent-[#53FC18]"
+                  />
+                  <span>Loop Playback</span>
+                </label>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                  <span>Animation Duration</span>
+                  <span className="font-mono text-white">
+                    {project.animation.duration.toFixed(1)}s
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={2}
+                  max={10}
+                  step={0.5}
+                  value={project.animation.duration}
+                  onChange={(e) =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      animation: {
+                        ...p.animation,
+                        duration: parseFloat(e.target.value),
+                      },
+                    }))
+                  }
+                  className="studio-slider w-full"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Speed</span>
+                    <span className="font-mono text-white">
+                      {project.animation.speed.toFixed(2)}×
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={2}
+                    step={0.1}
+                    value={project.animation.speed}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        animation: {
+                          ...p.animation,
+                          speed: parseFloat(e.target.value),
+                        },
+                      }))
+                    }
+                    className="studio-slider w-full"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Start Delay</span>
+                    <span className="font-mono text-white">
+                      {project.animation.delay.toFixed(1)}s
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.1}
+                    value={project.animation.delay}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        animation: {
+                          ...p.animation,
+                          delay: parseFloat(e.target.value),
+                        },
+                      }))
+                    }
+                    className="studio-slider w-full"
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Accent Color & Layout Position */}
+            <section className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Palette className="h-4 w-4 text-[#53FC18]" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                  Color & Canvas Position
+                </h3>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {ACCENT_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        appearance: { ...p.appearance, accentColor: hex },
+                      }))
+                    }
+                    className={`h-7 w-7 rounded-full border-2 cursor-pointer transition ${
+                      project.appearance.accentColor.toUpperCase() === hex
+                        ? 'border-white scale-110'
+                        : 'border-white/20'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                    aria-label={`Use accent ${hex}`}
+                  />
+                ))}
+                <input
+                  type="color"
+                  value={project.appearance.accentColor || KICK_GREEN}
+                  onChange={(e) =>
+                    onUpdateProject((p) => ({
+                      ...p,
+                      appearance: { ...p.appearance, accentColor: e.target.value },
+                    }))
+                  }
+                  className="h-7 w-9 rounded bg-transparent border border-white/20 cursor-pointer"
+                  aria-label="Custom accent color"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Scale</span>
+                    <span className="font-mono">
+                      {Math.round(project.appearance.scale * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.65}
+                    max={1.35}
+                    step={0.05}
+                    value={project.appearance.scale}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        appearance: {
+                          ...p.appearance,
+                          scale: parseFloat(e.target.value),
+                        },
+                      }))
+                    }
+                    className="studio-slider w-full"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Card Opacity</span>
+                    <span className="font-mono">
+                      {Math.round(project.appearance.cardOpacity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={1}
+                    step={0.02}
+                    value={project.appearance.cardOpacity}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        appearance: {
+                          ...p.appearance,
+                          cardOpacity: parseFloat(e.target.value),
+                        },
+                      }))
+                    }
+                    className="studio-slider w-full"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Position X</span>
+                    <span className="font-mono">
+                      {Math.round(project.appearance.positionX * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-0.5}
+                    max={0.5}
+                    step={0.02}
+                    value={project.appearance.positionX}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        appearance: {
+                          ...p.appearance,
+                          positionX: parseFloat(e.target.value),
+                        },
+                      }))
+                    }
+                    className="studio-slider w-full"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Position Y</span>
+                    <span className="font-mono">
+                      {Math.round(project.appearance.positionY * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-0.5}
+                    max={0.5}
+                    step={0.02}
+                    value={project.appearance.positionY}
+                    onChange={(e) =>
+                      onUpdateProject((p) => ({
+                        ...p,
+                        appearance: {
+                          ...p.appearance,
+                          positionY: parseFloat(e.target.value),
+                        },
+                      }))
+                    }
+                    className="studio-slider w-full"
+                  />
+                </div>
+              </div>
+            </section>
+          </>
+        )}
+
+        {activeTab === 'export' && exportSlot}
+      </div>
+    </div>
+  );
+};
