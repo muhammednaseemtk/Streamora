@@ -23,20 +23,18 @@ function safeParse<T>(raw: string | null, fallback: T): T {
   }
 }
 
-export function loadActiveProject(): OverlayProject {
-  const saved = safeParse<OverlayProject | null>(
-    localStorage.getItem(KEYS.ACTIVE_PROJECT),
-    null
-  );
-  if (!saved || !saved.templateId) {
-    return createDefaultProject();
-  }
-  const base = createDefaultProject(saved.templateId, saved.name);
+export function normalizeProject(saved: OverlayProject): OverlayProject {
+  const base = createDefaultProject(saved.templateId || 'kick-classic', saved.name);
   return {
     ...base,
     ...saved,
     profile: { ...base.profile, ...saved.profile },
-    username: { ...base.username, ...saved.username },
+    username: {
+      ...base.username,
+      ...saved.username,
+      offsetX: Number.isFinite(saved.username?.offsetX) ? saved.username.offsetX : 0,
+      offsetY: Number.isFinite(saved.username?.offsetY) ? saved.username.offsetY : 0,
+    },
     followers: { ...base.followers, ...saved.followers },
     followButton: { ...base.followButton, ...saved.followButton },
     details: { ...base.details, ...saved.details },
@@ -47,6 +45,17 @@ export function loadActiveProject(): OverlayProject {
     },
     appearance: { ...base.appearance, ...saved.appearance },
   };
+}
+
+export function loadActiveProject(): OverlayProject {
+  const saved = safeParse<OverlayProject | null>(
+    localStorage.getItem(KEYS.ACTIVE_PROJECT),
+    null
+  );
+  if (!saved || !saved.templateId) {
+    return createDefaultProject();
+  }
+  return normalizeProject(saved);
 }
 
 export function saveActiveProject(project: OverlayProject): boolean {
@@ -63,7 +72,7 @@ export function loadSavedDesigns(): OverlayProject[] {
     localStorage.getItem(KEYS.SAVED_DESIGNS),
     []
   );
-  return Array.isArray(list) ? list : [];
+  return Array.isArray(list) ? list.map(normalizeProject) : [];
 }
 
 export function saveDesignsList(designs: OverlayProject[]): boolean {

@@ -4,15 +4,15 @@ import {
   drawAvatar,
   drawChamferedRectPath,
   drawFollowButton,
-  drawKickBadge,
-  drawMaskedText,
   drawRoundedRectPath,
   getDisplayFollowerText,
-  getDisplayUsername,
-  getUsernameFont,
   hexToRgba,
 } from '../canvasPrimitives';
 import { staggerProgress, type TimelineState } from '../timeline';
+import {
+  computeBannerTextStackLayout,
+  drawUsernameElement,
+} from '../usernamePlacement';
 
 export interface TemplateDrawArgs {
   ctx: CanvasRenderingContext2D;
@@ -46,104 +46,68 @@ function drawBannerTextStack(
   const showSubtitle = project.details.showSubtitle && project.details.subtitle.trim().length > 0;
   const showSocial = project.details.showSocial && project.details.socialUsername.trim().length > 0;
 
-  const userFontPx = Math.round((project.username.fontSize || 42) * (options?.usernameScale ?? 0.9));
-  const lines: Array<{ height: number; draw: (y: number) => void }> = [];
+  const stack = computeBannerTextStackLayout(
+    project,
+    centerY,
+    options?.usernameScale ?? 0.9,
+    options?.compact ?? false
+  );
 
-  if (showTitle) {
-    lines.push({
-      height: 22,
-      draw: (y) => {
-        const p = staggerProgress(timeline, 0.06, 0.45);
-        ctx.save();
-        ctx.globalAlpha *= p;
-        ctx.font = '700 13px "Chakra Petch", "Space Grotesk", "Inter", sans-serif';
-        ctx.fillStyle = accent;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(project.details.title.toUpperCase(), x, y, maxWidth);
-        ctx.restore();
-      },
-    });
+  if (showTitle && stack.titleY !== null) {
+    const p = staggerProgress(timeline, 0.06, 0.45);
+    ctx.save();
+    ctx.globalAlpha *= p;
+    ctx.font = '700 13px "Chakra Petch", "Space Grotesk", "Inter", sans-serif';
+    ctx.fillStyle = accent;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(project.details.title.toUpperCase(), x, stack.titleY, maxWidth);
+    ctx.restore();
+  }
+
+  if (showSubtitle && stack.subtitleY !== null) {
+    const p = staggerProgress(timeline, 0.14, 0.45);
+    ctx.save();
+    ctx.globalAlpha *= p;
+    ctx.font = '500 14px "Inter", sans-serif';
+    ctx.fillStyle = '#A6B3BE';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(project.details.subtitle, x, stack.subtitleY, maxWidth);
+    ctx.restore();
+  }
+
+  if ((showFollowers || showSocial) && stack.followersY !== null) {
+    const p = staggerProgress(timeline, 0.2, 0.5);
+    ctx.save();
+    ctx.globalAlpha *= p;
+    let curX = x;
+    if (showFollowers) {
+      const text = getDisplayFollowerText(project, timeline);
+      ctx.font = '700 16px "JetBrains Mono", "Space Grotesk", monospace';
+      ctx.fillStyle = '#E6F0EA';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, curX, stack.followersY, maxWidth);
+      curX += Math.min(maxWidth * 0.65, ctx.measureText(text).width) + 14;
+    }
+    if (showSocial && curX < x + maxWidth - 40) {
+      ctx.font = '600 13px "Inter", sans-serif';
+      ctx.fillStyle = hexToRgba(accent, 0.9);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(project.details.socialUsername, curX, stack.followersY, x + maxWidth - curX);
+    }
+    ctx.restore();
   }
 
   if (showUser) {
-    lines.push({
-      height: Math.max(34, userFontPx * 1.12),
-      draw: (y) => {
-        const badgeOffset = project.details.showKickBadge ? 34 : 0;
-        if (project.details.showKickBadge) {
-          drawKickBadge(ctx, x, y - 13, 25, accent);
-        }
-        const font = getUsernameFont(project, options?.usernameScale ?? 0.9);
-        drawMaskedText(
-          ctx,
-          getDisplayUsername(project),
-          x + badgeOffset,
-          y,
-          maxWidth - badgeOffset,
-          timeline.textReveal,
-          font,
-          '#FFFFFF',
-          'left',
-          options?.glowUser && project.animation.effects.neonGlow
-            ? { color: hexToRgba(accent, 0.7), blur: 16 * timeline.glowStrength }
-            : undefined
-        );
-      },
+    drawUsernameElement(ctx, project, timeline, accent, {
+      glow:
+        options?.glowUser && project.animation.effects.neonGlow
+          ? { color: hexToRgba(accent, 0.7), blur: 16 * timeline.glowStrength }
+          : undefined,
     });
-  }
-
-  if (showSubtitle) {
-    lines.push({
-      height: 20,
-      draw: (y) => {
-        const p = staggerProgress(timeline, 0.14, 0.45);
-        ctx.save();
-        ctx.globalAlpha *= p;
-        ctx.font = '500 14px "Inter", sans-serif';
-        ctx.fillStyle = '#A6B3BE';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(project.details.subtitle, x, y, maxWidth);
-        ctx.restore();
-      },
-    });
-  }
-
-  if (showFollowers || showSocial) {
-    lines.push({
-      height: options?.compact ? 22 : 26,
-      draw: (y) => {
-        const p = staggerProgress(timeline, 0.2, 0.5);
-        ctx.save();
-        ctx.globalAlpha *= p;
-        let curX = x;
-        if (showFollowers) {
-          const text = getDisplayFollowerText(project, timeline);
-          ctx.font = '700 16px "JetBrains Mono", "Space Grotesk", monospace';
-          ctx.fillStyle = '#E6F0EA';
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(text, curX, y, maxWidth);
-          curX += Math.min(maxWidth * 0.65, ctx.measureText(text).width) + 14;
-        }
-        if (showSocial && curX < x + maxWidth - 40) {
-          ctx.font = '600 13px "Inter", sans-serif';
-          ctx.fillStyle = hexToRgba(accent, 0.9);
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(project.details.socialUsername, curX, y, x + maxWidth - curX);
-        }
-        ctx.restore();
-      },
-    });
-  }
-
-  const totalH = lines.reduce((sum, l) => sum + l.height, 0);
-  let cursorY = centerY - totalH / 2;
-  for (const line of lines) {
-    line.draw(cursorY + line.height / 2);
-    cursorY += line.height;
   }
 }
 
@@ -216,14 +180,14 @@ export function drawKickClassic({
   const textX = hasAvatar ? x + 150 : x + 36;
   const textMaxW = w - (hasAvatar ? 150 : 36) - (btnW ? btnW + 44 : 32);
 
+  if (project.followButton.visible) {
+    drawFollowButton(ctx, x + w - btnW - 26, -26, btnW, 52, project, timeline, accent);
+  }
+
   drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
     usernameScale: 0.88,
     glowUser: true,
   });
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 26, -26, btnW, 52, project, timeline, accent);
-  }
 
   ctx.restore();
 }
@@ -302,14 +266,14 @@ export function drawNeonGreen({
   const textX = hasAvatar ? x + 158 : x + 36;
   const textMaxW = w - (hasAvatar ? 158 : 36) - (btnW ? btnW + 46 : 36);
 
+  if (project.followButton.visible) {
+    drawFollowButton(ctx, x + w - btnW - 28, -27, btnW, 54, project, timeline, accent);
+  }
+
   drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
     usernameScale: 0.92,
     glowUser: true,
   });
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 28, -27, btnW, 54, project, timeline, accent);
-  }
   ctx.restore();
 }
 
@@ -373,13 +337,13 @@ export function drawModernProfile({
   const textX = project.profile.visible ? leftEdge + 150 : leftEdge + 68;
   const textMaxW = fullW - (project.profile.visible ? 150 : 68) - (btnW ? btnW + 46 : 36);
 
-  drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
-    usernameScale: 0.88,
-  });
-
   if (project.followButton.visible) {
     drawFollowButton(ctx, leftEdge + fullW - btnW - 22, -25, btnW, 50, project, timeline, accent);
   }
+
+  drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
+    usernameScale: 0.88,
+  });
   ctx.restore();
 
   // Avatar sits in front of the drawer
@@ -485,6 +449,10 @@ export function drawGamingHud({
   const textX = hasAvatar ? x + 148 : x + 32;
   const textMaxW = w - (hasAvatar ? 148 : 32) - (btnW ? btnW + 44 : 32);
 
+  if (project.followButton.visible) {
+    drawFollowButton(ctx, x + w - btnW - 24, -14, btnW, 48, project, timeline, accent);
+  }
+
   drawBannerTextStack(ctx, textX, 6, textMaxW, project, timeline, accent, {
     usernameScale: 0.85,
     compact: true,
@@ -502,10 +470,6 @@ export function drawGamingHud({
   for (let i = 0; i < segCount; i++) {
     ctx.fillStyle = i < filledSegs ? accent : 'rgba(255,255,255,0.12)';
     ctx.fillRect(barX + i * (segW + segGap), barY, segW, 5);
-  }
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 24, -14, btnW, 48, project, timeline, accent);
   }
   ctx.restore();
 }
@@ -556,14 +520,14 @@ export function drawMinimalNotification({
   const textX = hasAvatar ? x + 132 : x + 36;
   const textMaxW = w - (hasAvatar ? 132 : 36) - (btnW ? btnW + 38 : 28);
 
+  if (project.followButton.visible) {
+    drawFollowButton(ctx, x + w - btnW - 22, -21, btnW, 42, project, timeline, accent);
+  }
+
   drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
     usernameScale: 0.8,
     compact: true,
   });
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 22, -21, btnW, 42, project, timeline, accent);
-  }
   ctx.restore();
 }
 
@@ -628,13 +592,13 @@ export function drawGlowingUsername({
   const textX = hasAvatar ? x + 162 : x + 40;
   const textMaxW = w - (hasAvatar ? 162 : 40) - (btnW ? btnW + 46 : 36);
 
+  if (project.followButton.visible) {
+    drawFollowButton(ctx, x + w - btnW - 26, -24, btnW, 48, project, timeline, accent);
+  }
+
   drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
     usernameScale: 1.0,
     glowUser: true,
   });
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 26, -24, btnW, 48, project, timeline, accent);
-  }
   ctx.restore();
 }

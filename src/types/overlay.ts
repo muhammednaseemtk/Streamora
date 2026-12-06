@@ -62,6 +62,8 @@ export interface UsernameConfig {
   bold: boolean;
   uppercase: boolean;
   visible: boolean;
+  offsetX: number;
+  offsetY: number;
 }
 
 export interface FollowerConfig {

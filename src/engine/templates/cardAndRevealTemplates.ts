@@ -4,15 +4,13 @@ import {
   drawChamferedRectPath,
   drawFollowButton,
   drawKickBadge,
-  drawMaskedText,
   drawRoundedRectPath,
   drawSkewedRectPath,
   getDisplayFollowerText,
-  getDisplayUsername,
-  getUsernameFont,
   hexToRgba,
 } from '../canvasPrimitives';
 import { clamp, easeOutBack, easeOutCubic, staggerProgress } from '../timeline';
+import { drawUsernameElement } from '../usernamePlacement';
 import type { TemplateDrawArgs } from './bannerTemplates';
 
 /** 7. Animated Follower Counter */
@@ -85,24 +83,6 @@ export function drawAnimatedCounter({
     ctx.fillText(project.details.title.toUpperCase(), textX, -48, maxW);
   }
 
-  if (project.username.visible) {
-    const badgeW = project.details.showKickBadge ? 30 : 0;
-    if (project.details.showKickBadge) {
-      drawKickBadge(ctx, textX, -33, 22, accent);
-    }
-    drawMaskedText(
-      ctx,
-      getDisplayUsername(project),
-      textX + badgeW,
-      -21,
-      maxW - badgeW,
-      timeline.textReveal,
-      getUsernameFont(project, 0.72),
-      '#FFFFFF',
-      'left'
-    );
-  }
-
   // Prominent rising follower counter
   if (project.followers.visible) {
     const counterText = getDisplayFollowerText(project, timeline);
@@ -137,6 +117,8 @@ export function drawAnimatedCounter({
   if (project.followButton.visible) {
     drawFollowButton(ctx, x + w - btnW - 26, -25, btnW, 50, project, timeline, accent);
   }
+
+  drawUsernameElement(ctx, project, timeline, accent);
 
   ctx.restore();
 }
@@ -230,25 +212,6 @@ export function drawCyberpunkKick({
     ctx.fillText(`> ${project.details.title.toUpperCase()}`, textX, -42, maxW);
   }
 
-  if (project.username.visible) {
-    const badgeW = project.details.showKickBadge ? 32 : 0;
-    if (project.details.showKickBadge) {
-      drawKickBadge(ctx, textX, -24, 24, accent);
-    }
-    drawMaskedText(
-      ctx,
-      getDisplayUsername(project),
-      textX + badgeW,
-      -10,
-      maxW - badgeW,
-      timeline.textReveal,
-      getUsernameFont(project, 0.9),
-      '#FFFFFF',
-      'left',
-      { color: hexToRgba(accent, 0.65), blur: 14 }
-    );
-  }
-
   if (project.details.showSubtitle && project.details.subtitle.trim()) {
     ctx.font = '500 13px "Inter", sans-serif';
     ctx.fillStyle = '#AAB8C5';
@@ -273,6 +236,11 @@ export function drawCyberpunkKick({
   if (project.followButton.visible) {
     drawFollowButton(ctx, x + w - btnW - 34, -25, btnW, 50, project, timeline, accent);
   }
+
+  drawUsernameElement(ctx, project, timeline, accent, {
+    glow: { color: hexToRgba(accent, 0.65), blur: 14 },
+    jitterX: hasAvatar ? jitter * 0.5 : 0,
+  });
 
   ctx.restore();
 }
@@ -359,7 +327,7 @@ export function drawGlassmorphismCard({
       drawRotatingHalo: true,
     });
     if (project.details.showKickBadge) {
-      drawKickBadge(ctx, 34, avatarCenterY + 32, 28, accent);
+      drawKickBadge(ctx, 34, avatarCenterY + 32, 28, accent, { shadow: true });
     }
     curY = avatarCenterY + 94;
   } else {
@@ -367,17 +335,6 @@ export function drawGlassmorphismCard({
   }
 
   if (project.username.visible) {
-    drawMaskedText(
-      ctx,
-      getDisplayUsername(project),
-      0,
-      curY,
-      w - 56,
-      timeline.textReveal,
-      getUsernameFont(project, 0.84),
-      '#FFFFFF',
-      'center'
-    );
     curY += 36;
   }
 
@@ -417,6 +374,8 @@ export function drawGlassmorphismCard({
   if (project.followButton.visible) {
     drawFollowButton(ctx, -120, y + h - 76, 240, 50, project, timeline, accent);
   }
+
+  drawUsernameElement(ctx, project, timeline, accent);
 
   ctx.restore();
 }
@@ -498,24 +457,6 @@ export function drawEsportsBanner({
     ctx.fillText(project.details.title.toUpperCase(), textX, -42, maxW);
   }
 
-  if (project.username.visible) {
-    const badgeW = project.details.showKickBadge ? 34 : 0;
-    if (project.details.showKickBadge) {
-      drawKickBadge(ctx, textX, -24, 25, accent);
-    }
-    drawMaskedText(
-      ctx,
-      getDisplayUsername(project),
-      textX + badgeW,
-      -9,
-      maxW - badgeW,
-      timeline.textReveal,
-      getUsernameFont(project, 0.94),
-      '#FFFFFF',
-      'left'
-    );
-  }
-
   if (project.details.showSubtitle && project.details.subtitle.trim()) {
     ctx.font = '600 13px "Inter", sans-serif';
     ctx.fillStyle = '#9EACB8';
@@ -539,6 +480,8 @@ export function drawEsportsBanner({
   if (project.followButton.visible) {
     drawFollowButton(ctx, x + w - btnW - 34, -26, btnW, 52, project, timeline, accent);
   }
+
+  drawUsernameElement(ctx, project, timeline, accent);
 
   ctx.restore();
 }
@@ -602,24 +545,6 @@ export function drawFollowButtonShowcase({
     ctx.fillText(project.details.title.toUpperCase(), textX, -42, maxW);
   }
 
-  if (project.username.visible) {
-    const badgeW = project.details.showKickBadge ? 32 : 0;
-    if (project.details.showKickBadge) {
-      drawKickBadge(ctx, textX, -24, 24, accent);
-    }
-    drawMaskedText(
-      ctx,
-      getDisplayUsername(project),
-      textX + badgeW,
-      -10,
-      maxW - badgeW,
-      timeline.textReveal,
-      getUsernameFont(project, 0.88),
-      '#FFFFFF',
-      'left'
-    );
-  }
-
   if (project.followers.visible) {
     const bonus = clicked ? 1 : 0;
     ctx.font = '700 17px "JetBrains Mono", monospace';
@@ -660,6 +585,8 @@ export function drawFollowButtonShowcase({
       rippleProgress: ripple,
     });
   }
+
+  drawUsernameElement(ctx, project, timeline, accent);
 
   // Animated cursor pointer gliding onto the button
   if (project.followButton.visible) {
@@ -766,18 +693,6 @@ export function drawIdentityReveal({
   }
 
   if (project.username.visible) {
-    drawMaskedText(
-      ctx,
-      getDisplayUsername(project),
-      0,
-      curY,
-      w - 64,
-      timeline.textReveal,
-      getUsernameFont(project, 0.92),
-      '#FFFFFF',
-      'center',
-      { color: hexToRgba(accent, 0.6), blur: 16 }
-    );
     curY += 32;
   }
 
@@ -824,6 +739,10 @@ export function drawIdentityReveal({
   if (project.details.showKickBadge) {
     drawKickBadge(ctx, x + w - 48, y + 54, 26, accent);
   }
+
+  drawUsernameElement(ctx, project, timeline, accent, {
+    glow: { color: hexToRgba(accent, 0.6), blur: 16 },
+  });
 
   ctx.restore();
 }

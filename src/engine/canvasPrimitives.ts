@@ -4,6 +4,7 @@ import type {
 } from '../types/overlay';
 import type { TimelineState } from './timeline';
 import { formatFollowerNumber } from '../utils/imageUtils';
+import { drawOfficialKickLogo, KICK_BRAND_GREEN } from './kickLogo';
 
 export interface RenderMetrics {
   /** Uniform scale from 1280x720 design coordinates into target canvas */
@@ -266,25 +267,13 @@ export function drawKickBadge(
   x: number,
   y: number,
   size: number,
-  accent: string
+  _accent: string,
+  options?: { shadow?: boolean }
 ): void {
-  ctx.save();
-  drawRoundedRectPath(ctx, x, y, size, size, size * 0.22);
-  ctx.fillStyle = accent;
-  ctx.fill();
-
-  // Crisp blocky K glyph
-  const p = size * 0.22;
-  const w = size - p * 2;
-  const h = size - p * 2;
-  ctx.fillStyle = '#090B0D';
-  ctx.beginPath();
-  ctx.rect(x + p, y + p, w * 0.3, h);
-  ctx.rect(x + p + w * 0.36, y + p + h * 0.34, w * 0.28, h * 0.32);
-  ctx.rect(x + p + w * 0.64, y + p, w * 0.36, h * 0.34);
-  ctx.rect(x + p + w * 0.64, y + p + h * 0.66, w * 0.36, h * 0.34);
-  ctx.fill();
-  ctx.restore();
+  drawOfficialKickLogo(ctx, x, y, size, {
+    color: KICK_BRAND_GREEN,
+    shadow: options?.shadow,
+  });
 }
 
 export function drawFollowButton(

@@ -22,6 +22,7 @@ import {
   loadExportHistory,
   loadSavedDesigns,
   loadUserSettings,
+  normalizeProject,
   saveActiveProject,
   saveBackdropPreference,
   saveDesignsList,
@@ -168,12 +169,13 @@ export const App: React.FC = () => {
 
   const handleOpenDesign = useCallback(
     (design: OverlayProject) => {
-      setProject({ ...design });
-      setExportConfig((c) => ({ ...c, duration: design.animation.duration }));
+      const normalized = normalizeProject(design);
+      setProject(normalized);
+      setExportConfig((c) => ({ ...c, duration: normalized.animation.duration }));
       timeRef.current = 0;
       setIsPlaying(true);
       setActiveSection('dashboard');
-      showToast(`Loaded "${design.name}"`);
+      showToast(`Loaded "${normalized.name}"`);
     },
     [showToast]
   );
@@ -211,8 +213,9 @@ export const App: React.FC = () => {
   );
 
   const handleExportDesignDirect = useCallback((design: OverlayProject) => {
-    setProject({ ...design });
-    setExportConfig((c) => ({ ...c, duration: design.animation.duration }));
+    const normalized = normalizeProject(design);
+    setProject(normalized);
+    setExportConfig((c) => ({ ...c, duration: normalized.animation.duration }));
     setActiveSection('dashboard');
     setEditorTab('export');
   }, []);

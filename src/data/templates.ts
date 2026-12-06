@@ -267,6 +267,8 @@ export function createDefaultProject(
       bold: true,
       uppercase: false,
       visible: true,
+      offsetX: 0,
+      offsetY: 0,
     },
     followers: {
       count: 12450,

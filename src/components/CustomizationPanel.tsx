@@ -1,12 +1,18 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
   Circle,
   Eye,
   EyeOff,
   ImagePlus,
+  Minus,
   MousePointerClick,
+  Move,
   Palette,
+  Plus,
   RefreshCw,
+  RotateCcw,
   Sliders,
   Sparkles,
   Square,
@@ -16,6 +22,8 @@ import {
   Video,
 } from 'lucide-react';
 import { KICK_GREEN } from '../data/templates';
+import { clamp } from '../engine/timeline';
+import { resolveUsernamePlacement } from '../engine/usernamePlacement';
 import { formatFollowerNumber, processProfileImageFile } from '../utils/imageUtils';
 import type {
   AnimationEffects,
@@ -89,6 +97,107 @@ function VisibilityToggle({
   );
 }
 
+function PositionAxisControl({
+  id,
+  label,
+  value,
+  min,
+  max,
+  canSlide,
+  decrementAriaLabel,
+  incrementAriaLabel,
+  inputAriaLabel,
+  sliderTestId,
+  numberTestId,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  canSlide: boolean;
+  decrementAriaLabel: string;
+  incrementAriaLabel: string;
+  inputAriaLabel: string;
+  sliderTestId: string;
+  numberTestId: string;
+  onChange: (nextVal: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <label htmlFor={id} className="text-slate-400">
+          {label}
+        </label>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onChange(value - 1)}
+            disabled={value <= min}
+            aria-label={decrementAriaLabel}
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-[#14191D] border border-white/15 text-slate-300 hover:border-[#53FC18]/50 hover:text-[#53FC18] disabled:opacity-40 cursor-pointer"
+          >
+            <Minus className="h-3 w-3" />
+          </button>
+          <input
+            type="number"
+            min={min}
+            max={max}
+            step={1}
+            value={draft ?? String(value)}
+            onFocus={() => setDraft(String(value))}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setDraft(raw);
+              const parsed = parseInt(raw, 10);
+              if (!Number.isNaN(parsed) && raw !== '-' && raw !== '') {
+                onChange(parsed);
+              }
+            }}
+            onBlur={() => setDraft(null)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                setDraft(null);
+                (e.currentTarget as HTMLInputElement).blur();
+              }
+            }}
+            aria-label={inputAriaLabel}
+            data-testid={numberTestId}
+            className="w-13 h-7 rounded-md bg-[#14191D] border border-white/15 px-1.5 py-0.5 text-center font-mono text-[11px] text-white focus:outline-none focus:border-[#53FC18] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+          <span className="font-mono text-[10px] text-slate-500">px</span>
+          <button
+            type="button"
+            onClick={() => onChange(value + 1)}
+            disabled={value >= max}
+            aria-label={incrementAriaLabel}
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-[#14191D] border border-white/15 text-slate-300 hover:border-[#53FC18]/50 hover:text-[#53FC18] disabled:opacity-40 cursor-pointer"
+          >
+            <Plus className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
+      <div className="py-1">
+        <input
+          id={id}
+          type="range"
+          min={canSlide ? min : 0}
+          max={canSlide ? max : 1}
+          step={1}
+          disabled={!canSlide}
+          value={canSlide ? value : 0}
+          onChange={(e) => onChange(parseInt(e.target.value, 10))}
+          data-testid={sliderTestId}
+          className="studio-slider w-full block"
+        />
+      </div>
+    </div>
+  );
+}
+
 export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
   project,
   onUpdateProject,
@@ -100,6 +209,44 @@ export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
   const [dragOver, setDragOver] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [processingImage, setProcessingImage] = useState(false);
+  const [, setFontsReadyTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (active) setFontsReadyTick((n) => n + 1);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const usernamePlacement = resolveUsernamePlacement(project);
+  const canSlideX = usernamePlacement.maxOffsetX > usernamePlacement.minOffsetX;
+  const canSlideY = usernamePlacement.maxOffsetY > usernamePlacement.minOffsetY;
+
+  const updateUsernamePosition = (nextX: number, nextY: number) => {
+    const safeX = clamp(
+      Math.round(Number.isFinite(nextX) ? nextX : 0),
+      usernamePlacement.minOffsetX,
+      usernamePlacement.maxOffsetX
+    );
+    const safeY = clamp(
+      Math.round(Number.isFinite(nextY) ? nextY : 0),
+      usernamePlacement.minOffsetY,
+      usernamePlacement.maxOffsetY
+    );
+    onUpdateProject((p) => ({
+      ...p,
+      username: {
+        ...p.username,
+        offsetX: safeX,
+        offsetY: safeY,
+      },
+    }));
+  };
 
   const handleImageFile = async (file: File | undefined) => {
     if (!file) return;
@@ -479,6 +626,108 @@ export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
                     }`}
                   >
                     AA
+                  </button>
+                </div>
+              </div>
+
+              {/* Username Position Adjustment Controls */}
+              <div
+                className="border-t border-white/10 pt-3.5 space-y-3"
+                data-testid="username-position-controls"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Move className="h-3.5 w-3.5 text-[#53FC18]" />
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-200">
+                      Username Position
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updateUsernamePosition(0, 0)}
+                    disabled={
+                      usernamePlacement.clampedOffsetX === 0 &&
+                      usernamePlacement.clampedOffsetY === 0
+                    }
+                    data-testid="username-reset-position-btn"
+                    className="inline-flex items-center gap-1 rounded-lg bg-white/5 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:border-[#53FC18]/50 hover:text-[#53FC18] disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Reset Position</span>
+                  </button>
+                </div>
+
+                <PositionAxisControl
+                  id="username-pos-x"
+                  label="Horizontal Position"
+                  value={usernamePlacement.clampedOffsetX}
+                  min={usernamePlacement.minOffsetX}
+                  max={usernamePlacement.maxOffsetX}
+                  canSlide={canSlideX}
+                  decrementAriaLabel="Move username left 1px"
+                  incrementAriaLabel="Move username right 1px"
+                  inputAriaLabel="Horizontal position in pixels"
+                  sliderTestId="username-pos-x-slider"
+                  numberTestId="username-pos-x-number"
+                  onChange={(nextX) =>
+                    updateUsernamePosition(nextX, usernamePlacement.clampedOffsetY)
+                  }
+                />
+
+                <PositionAxisControl
+                  id="username-pos-y"
+                  label="Vertical Position"
+                  value={usernamePlacement.clampedOffsetY}
+                  min={usernamePlacement.minOffsetY}
+                  max={usernamePlacement.maxOffsetY}
+                  canSlide={canSlideY}
+                  decrementAriaLabel="Move username up 1px"
+                  incrementAriaLabel="Move username down 1px"
+                  inputAriaLabel="Vertical position in pixels"
+                  sliderTestId="username-pos-y-slider"
+                  numberTestId="username-pos-y-number"
+                  onChange={(nextY) =>
+                    updateUsernamePosition(usernamePlacement.clampedOffsetX, nextY)
+                  }
+                />
+
+                {/* Quick Centering Buttons */}
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateUsernamePosition(
+                        usernamePlacement.centerOffsetX,
+                        usernamePlacement.clampedOffsetY
+                      )
+                    }
+                    data-testid="username-center-x-btn"
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 px-2 text-[11px] font-semibold border transition cursor-pointer ${
+                      usernamePlacement.clampedOffsetX === usernamePlacement.centerOffsetX
+                        ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                        : 'bg-[#14191D] border-white/10 text-slate-300 hover:border-white/25 hover:text-white'
+                    }`}
+                  >
+                    <AlignCenterHorizontal className="h-3.5 w-3.5 shrink-0" />
+                    <span>Center Horizontally</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateUsernamePosition(
+                        usernamePlacement.clampedOffsetX,
+                        usernamePlacement.centerOffsetY
+                      )
+                    }
+                    data-testid="username-center-y-btn"
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 px-2 text-[11px] font-semibold border transition cursor-pointer ${
+                      usernamePlacement.clampedOffsetY === usernamePlacement.centerOffsetY
+                        ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                        : 'bg-[#14191D] border-white/10 text-slate-300 hover:border-white/25 hover:text-white'
+                    }`}
+                  >
+                    <AlignCenterVertical className="h-3.5 w-3.5 shrink-0" />
+                    <span>Center Vertically</span>
                   </button>
                 </div>
               </div>

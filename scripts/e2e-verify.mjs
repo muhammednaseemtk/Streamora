@@ -192,6 +192,68 @@ async function main() {
     );
     console.log('✓ Test 2 & 3: Username and follower count update live preview');
 
+    // 3b. Username position controls update live preview independently of avatar & FOLLOW button
+    const getRegionChecksums = async () => {
+      return await page.evaluate(() => {
+        const c = document.querySelector('[data-testid="live-preview-canvas"]');
+        const ctx = c.getContext('2d');
+        const hashRect = (rx, ry, rw, rh) => {
+          const d = ctx.getImageData(rx, ry, rw, rh).data;
+          let sum = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            sum = (sum * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 5 + d[i + 3] * 7) % 1000000007;
+          }
+          return sum;
+        };
+        return {
+          avatar: hashRect(258, 310, 100, 100),
+          usernameZone: hashRect(380, 305, 460, 110),
+          followButton: hashRect(860, 334, 164, 52),
+        };
+      });
+    };
+
+    const regionsDefault = await getRegionChecksums();
+    await page.fill('[data-testid="username-pos-x-number"]', '60');
+    await page.locator('[data-testid="username-pos-x-number"]').blur();
+    await page.fill('[data-testid="username-pos-y-number"]', '18');
+    await page.locator('[data-testid="username-pos-y-number"]').blur();
+    await page.waitForTimeout(150);
+
+    const regionsMoved = await getRegionChecksums();
+    assert(
+      regionsMoved.usernameZone !== regionsDefault.usernameZone,
+      'Adjusting username position must update username pixels in live preview'
+    );
+    assert(
+      regionsMoved.avatar === regionsDefault.avatar,
+      'Profile image must remain untouched when username moves'
+    );
+    assert(
+      regionsMoved.followButton === regionsDefault.followButton,
+      'FOLLOW button must remain untouched when username moves'
+    );
+
+    await page.click('[data-testid="username-center-x-btn"]');
+    await page.click('[data-testid="username-center-y-btn"]');
+    await page.waitForTimeout(120);
+    const centeredXVal = parseInt(await page.inputValue('[data-testid="username-pos-x-number"]'), 10);
+    const centeredYVal = parseInt(await page.inputValue('[data-testid="username-pos-y-number"]'), 10);
+    assert(centeredXVal !== 0, `Center Horizontally should compute centered X offset (got ${centeredXVal})`);
+    assert(centeredYVal !== 0, `Center Vertically should compute centered Y offset (got ${centeredYVal})`);
+
+    await page.click('[data-testid="username-reset-position-btn"]');
+    await page.waitForTimeout(120);
+    const resetXVal = await page.inputValue('[data-testid="username-pos-x-number"]');
+    const resetYVal = await page.inputValue('[data-testid="username-pos-y-number"]');
+    assert(resetXVal === '0' && resetYVal === '0', `Reset Position should restore 0,0 (got ${resetXVal}, ${resetYVal})`);
+    const regionsReset = await getRegionChecksums();
+    assert(
+      regionsReset.usernameZone === regionsDefault.usernameZone,
+      'Reset Position must restore exact default username pixels'
+    );
+    console.log('✓ Test 3b: Independent username position controls (X/Y, Center H/V, Reset) verified');
+
     // 4. Verify all 12 templates render cleanly with transparent corners and visible center
     for (const tplId of TEMPLATE_IDS) {
       await page.click(`[data-testid="quick-template-${tplId}"]`);
@@ -240,8 +302,13 @@ async function main() {
     assert(tPaused1 === tPaused2, `Pause should freeze playhead (${tPaused1} vs ${tPaused2})`);
     console.log('✓ Test 5 & 6: Animation controls, Play, Pause, and Replay work');
 
-    // Switch back to kick-classic for export tests
+    // Switch back to kick-classic and apply custom username position for export & persistence checks
     await page.click('[data-testid="quick-template-kick-classic"]');
+    await page.click('[data-testid="editor-tab-identity"]');
+    await page.fill('[data-testid="username-pos-x-number"]', '75');
+    await page.locator('[data-testid="username-pos-x-number"]').blur();
+    await page.fill('[data-testid="username-pos-y-number"]', '16');
+    await page.locator('[data-testid="username-pos-y-number"]').blur();
     await page.click('[data-testid="editor-tab-export"]');
 
     // Configure compact fast test export: 1280x720 @ 30fps, 2s duration
@@ -421,17 +488,23 @@ async function main() {
     assert(pngBuf[0] === 0x89 && pngBuf[1] === 0x50 && pngBuf[25] === 6, 'Static PNG must be valid RGBA PNG');
     console.log('✓ Test 10c: Static transparent PNG export verified');
 
-    // 13. Saved Projects survive page refresh
+    // 13. Saved Projects survive page refresh (including username position)
     await page.click('[data-testid="quick-save-design-btn"]');
     await page.waitForTimeout(200);
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('[data-testid="username-input"]');
     const restoredUser = await page.inputValue('[data-testid="username-input"]');
     assert(restoredUser === 'CyberKick99', `Username must survive page refresh (got ${restoredUser})`);
+    const restoredPosX = await page.inputValue('[data-testid="username-pos-x-number"]');
+    const restoredPosY = await page.inputValue('[data-testid="username-pos-y-number"]');
+    assert(
+      restoredPosX === '75' && restoredPosY === '16',
+      `Username position must survive page refresh (got ${restoredPosX}, ${restoredPosY})`
+    );
     await page.click('nav button:has-text("My Designs")');
     const savedCardVisible = await page.locator('text=CyberKick99').first().isVisible();
     assert(savedCardVisible, 'Saved design card must survive page refresh');
-    console.log('✓ Test 13: Saved projects & uploaded images persist across page reload');
+    console.log('✓ Test 13: Saved projects, username position & uploaded images persist across page reload');
 
     // Template gallery live canvas test
     await page.click('nav button:has-text("Kick Templates")');
