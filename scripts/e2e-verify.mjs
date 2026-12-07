@@ -304,6 +304,55 @@ async function main() {
     );
     console.log('✓ Test 3c: Subscribe toggle, customization, and clean disable restore verified');
 
+    // 3d. Alternating FOLLOW / SUBSCRIBE animation, styles, preview/replay & revert
+    await page.click('[data-testid="alternating-toggle-btn"]');
+    await page.waitForTimeout(120);
+    const altCycleReadout = await page.locator('[data-testid="alternating-cycle-readout"]').innerText();
+    assert(altCycleReadout.includes('7.0s'), `Default alternating cycle should be 7.0s (got ${altCycleReadout})`);
+
+    await page.click('[data-testid="alternating-preview-follow-btn"]');
+    await page.waitForTimeout(150);
+    const altFollowRgb = await page.evaluate(() => {
+      const c = document.querySelector('[data-testid="live-preview-canvas"]');
+      const d = c.getContext('2d').getImageData(875, 340, 120, 40).data;
+      let g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { g += d[i + 1]; b += d[i + 2]; }
+      return { avgG: g / (d.length / 4), avgB: b / (d.length / 4) };
+    });
+    assert(
+      altFollowRgb.avgG > altFollowRgb.avgB + 40,
+      `Alternating Preview FOLLOW should show green FOLLOW button (${JSON.stringify(altFollowRgb)})`
+    );
+
+    await page.click('[data-testid="alternating-preview-subscribe-btn"]');
+    await page.waitForTimeout(150);
+    const altSubRgb = await page.evaluate(() => {
+      const c = document.querySelector('[data-testid="live-preview-canvas"]');
+      const d = c.getContext('2d').getImageData(875, 340, 120, 40).data;
+      let g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { g += d[i + 1]; b += d[i + 2]; }
+      return { avgG: g / (d.length / 4), avgB: b / (d.length / 4) };
+    });
+    assert(
+      altSubRgb.avgB > altSubRgb.avgG + 30,
+      `Alternating Preview SUBSCRIBE should show purple SUBSCRIBE button (${JSON.stringify(altSubRgb)})`
+    );
+
+    // Test switching animation styles and disabling alternating cleanly
+    for (const styleId of ['fade', 'slide', 'scale', 'crossfade', 'glow-reveal']) {
+      await page.click(`[data-testid="alternating-style-${styleId}"]`);
+    }
+    await page.click('[data-testid="alternating-toggle-btn"]');
+    await scrubber.fill('1.6');
+    await scrubber.dispatchEvent('change');
+    await page.waitForTimeout(150);
+    const ctaAfterAltOff = await getRightCtaChecksum();
+    assert(
+      ctaAfterAltOff === ctaBeforeSub,
+      'Disabling Alternating must restore original FOLLOW banner state'
+    );
+    console.log('✓ Test 3d: Alternating FOLLOW/SUBSCRIBE preview controls, transition styles, and clean toggle verified');
+
     // 4. Verify all 12 templates render cleanly with transparent corners and visible center
     for (const tplId of TEMPLATE_IDS) {
       await page.click(`[data-testid="quick-template-${tplId}"]`);
@@ -352,26 +401,30 @@ async function main() {
     assert(tPaused1 === tPaused2, `Pause should freeze playhead (${tPaused1} vs ${tPaused2})`);
     console.log('✓ Test 5 & 6: Animation controls, Play, Pause, and Replay work');
 
-    // Switch back to kick-classic, apply custom username position, and enable customized Subscribe for export & persistence checks
+    // Switch back to kick-classic, apply custom username position, enable Alternating (1s FOLLOW / 1s SUBSCRIBE / 0.4s = 2.8s loop) with purple SUBSCRIBE
     await page.click('[data-testid="quick-template-kick-classic"]');
     await page.click('[data-testid="editor-tab-identity"]');
     await page.fill('[data-testid="username-pos-x-number"]', '75');
     await page.locator('[data-testid="username-pos-x-number"]').blur();
     await page.fill('[data-testid="username-pos-y-number"]', '16');
     await page.locator('[data-testid="username-pos-y-number"]').blur();
-    await page.click('[data-testid="subscribe-toggle-btn"]');
+    await page.click('[data-testid="alternating-toggle-btn"]');
     await page.fill('[data-testid="subscribe-text-input"]', 'SUBSCRIBE');
     await page.click('[aria-label="Set subscribe button color #A855F7"]');
     await page.click('[aria-label="Set subscribe text color #FFFFFF"]');
-    await page.click('[data-testid="subscribe-anim-fade-in"]');
+    await page.locator('[data-testid="alternating-follow-duration-slider"]').fill('1');
+    await page.locator('[data-testid="alternating-follow-duration-slider"]').dispatchEvent('change');
+    await page.locator('[data-testid="alternating-subscribe-duration-slider"]').fill('1');
+    await page.locator('[data-testid="alternating-subscribe-duration-slider"]').dispatchEvent('change');
+    await page.locator('[data-testid="alternating-transition-duration-slider"]').fill('0.4');
+    await page.locator('[data-testid="alternating-transition-duration-slider"]').dispatchEvent('change');
+    await page.click('[data-testid="alternating-preview-follow-btn"]');
+    await page.waitForTimeout(120);
     await page.click('[data-testid="editor-tab-export"]');
 
-    // Configure compact fast test export: 1280x720 @ 30fps, 2s duration
+    // Configure compact fast test export: 1280x720 @ 30fps (duration auto-matched to 2.8s alternating cycle)
     await page.click('button:has-text("1280 × 720")');
     await page.click('button:has-text("30 FPS")');
-    const durInput = page.locator('label:has-text("Duration")').locator('..').locator('..').locator('input[type="number"]');
-    await durInput.fill('2');
-    await durInput.dispatchEvent('change');
 
     // 7 & 8. Primary WebM VP9 Alpha Export (Auto / WebCodecs)
     await page.click('[data-testid="start-export-btn"]');
@@ -446,6 +499,31 @@ async function main() {
       ctx.fillRect(0, 0, c.width, c.height);
       const redCorner = ctx.getImageData(0, 0, 1, 1).data;
 
+      // Also inspect alternating FOLLOW (t=0.5s) and SUBSCRIBE (t=1.9s) frames inside exported WebM!
+      const sampleButtonRgb = async (seekSec) => {
+        video.currentTime = seekSec;
+        await new Promise((res) => { video.onseeked = res; });
+        const sc = document.createElement('canvas');
+        sc.width = video.videoWidth;
+        sc.height = video.videoHeight;
+        const sctx = sc.getContext('2d');
+        sctx.clearRect(0, 0, sc.width, sc.height);
+        sctx.drawImage(video, 0, 0);
+        // Sample right-side CTA button box on 1280x720 canvas (x=860..1024, y=334..386)
+        const bd = sctx.getImageData(875, 340, 120, 40).data;
+        let gSum = 0;
+        let bSum = 0;
+        for (let i = 0; i < bd.length; i += 4) {
+          gSum += bd[i + 1];
+          bSum += bd[i + 2];
+        }
+        const px = bd.length / 4;
+        return { avgG: gSum / px, avgB: bSum / px };
+      };
+      const followCtaRgb = await sampleButtonRgb(0.5);
+      const subCtaRgb = await sampleButtonRgb(1.9);
+      const loopBackFollowRgb = await sampleButtonRgb(2.75);
+
       URL.revokeObjectURL(url);
       return {
         videoWidth: video.videoWidth,
@@ -456,6 +534,9 @@ async function main() {
         opaqueCount,
         greenBrightCount,
         redCorner: Array.from(redCorner),
+        followCtaRgb,
+        subCtaRgb,
+        loopBackFollowRgb,
       };
     }, webmBase64);
 
@@ -463,15 +544,29 @@ async function main() {
     assert(videoDecodeCheck.cornerAlpha <= 5 && videoDecodeCheck.topRightAlpha <= 5, `Decoded WebM corners must be transparent (got ${videoDecodeCheck.cornerAlpha}, ${videoDecodeCheck.topRightAlpha})`);
     assert(videoDecodeCheck.opaqueCount > 200 && videoDecodeCheck.greenBrightCount > 20, `Decoded WebM must show crisp Kick green foreground (opaque=${videoDecodeCheck.opaqueCount}, green=${videoDecodeCheck.greenBrightCount})`);
     assert(videoDecodeCheck.redCorner[0] > 240 && videoDecodeCheck.redCorner[1] < 15, `Gameplay proxy must show cleanly through WebM transparent background (corner=${videoDecodeCheck.redCorner})`);
-    console.log('✓ Test 7, 8, 10, 11, 12: WebM VP9 Alpha exported, EBML verified, and decoded with genuine transparency over gameplay proxy!', videoDecodeCheck);
+    assert(
+      videoDecodeCheck.followCtaRgb.avgG > videoDecodeCheck.followCtaRgb.avgB + 40,
+      `WebM at t=0.5s must show green FOLLOW button (${JSON.stringify(videoDecodeCheck.followCtaRgb)})`
+    );
+    assert(
+      videoDecodeCheck.subCtaRgb.avgB > videoDecodeCheck.subCtaRgb.avgG + 40,
+      `WebM at t=1.9s must show purple SUBSCRIBE button (${JSON.stringify(videoDecodeCheck.subCtaRgb)})`
+    );
+    assert(
+      videoDecodeCheck.loopBackFollowRgb.avgG > videoDecodeCheck.loopBackFollowRgb.avgB + 25,
+      `WebM at loop end t=2.75s must return to green FOLLOW (${JSON.stringify(videoDecodeCheck.loopBackFollowRgb)})`
+    );
+    console.log('✓ Test 7, 8, 10, 11, 12: WebM VP9 Alpha exported, EBML verified, and decoded alternating FOLLOW→SUBSCRIBE→FOLLOW over gameplay proxy!', videoDecodeCheck);
 
-    // 8b. Also verify FFmpeg.wasm fallback engine works locally (using Custom 640x360 dimensions)!
+    // 8b. Also verify FFmpeg.wasm fallback engine works locally (using Custom 640x360, 2s dimensions)!
     await page.click('button:has-text("Custom")');
     const customInputs = page.locator('input[type="number"]');
     await customInputs.nth(0).fill('640');
     await customInputs.nth(0).dispatchEvent('change');
     await customInputs.nth(1).fill('360');
     await customInputs.nth(1).dispatchEvent('change');
+    await customInputs.nth(2).fill('2');
+    await customInputs.nth(2).dispatchEvent('change');
     await page.selectOption('select', 'ffmpeg');
     await page.click('[data-testid="start-export-btn"]');
     const ffStart = Date.now();
@@ -543,7 +638,7 @@ async function main() {
     assert(pngBuf[0] === 0x89 && pngBuf[1] === 0x50 && pngBuf[25] === 6, 'Static PNG must be valid RGBA PNG');
     console.log('✓ Test 10c: Static transparent PNG export verified');
 
-    // 13. Saved Projects survive page refresh (including username position & subscribe settings)
+    // 13. Saved Projects survive page refresh (including username position, subscribe & alternating settings)
     await page.click('[data-testid="quick-save-design-btn"]');
     await page.waitForTimeout(200);
     await page.reload({ waitUntil: 'networkidle' });
@@ -556,8 +651,8 @@ async function main() {
       restoredPosX === '75' && restoredPosY === '16',
       `Username position must survive page refresh (got ${restoredPosX}, ${restoredPosY})`
     );
-    const restoredSubToggle = await page.getAttribute('[data-testid="subscribe-toggle-btn"]', 'aria-pressed');
-    assert(restoredSubToggle === 'true', 'Subscribe enabled state must survive page refresh');
+    const restoredAltToggle = await page.getAttribute('[data-testid="alternating-toggle-btn"]', 'aria-pressed');
+    assert(restoredAltToggle === 'true', 'Alternating enabled state must survive page refresh');
     const restoredSubText = await page.inputValue('[data-testid="subscribe-text-input"]');
     assert(restoredSubText === 'SUBSCRIBE', `Subscribe text must survive page refresh (got ${restoredSubText})`);
     await page.click('nav button:has-text("My Designs")');

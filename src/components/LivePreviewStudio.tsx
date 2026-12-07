@@ -9,8 +9,9 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { renderOverlayFrame } from '../engine/renderer';
 import { getTemplateMetadata } from '../data/templates';
+import { getEffectiveProjectDuration } from '../engine/timeline';
+import { renderOverlayFrame } from '../engine/renderer';
 import { loadImage } from '../utils/imageUtils';
 import type { OverlayProject, PreviewBackdropMode } from '../types/overlay';
 
@@ -95,12 +96,15 @@ export const LivePreviewStudio: React.FC<LivePreviewStudioProps> = ({
       lastTimestamp = now;
 
       const proj = projectRef.current;
-      const duration = Math.max(2, Math.min(10, proj.animation.duration || 5));
+      const duration = getEffectiveProjectDuration(proj);
+      const shouldLoop = proj.alternating?.enabled
+        ? proj.alternating.loop
+        : proj.animation.loop;
 
       if (playingRef.current) {
         let nextTime = timeRef.current + dt;
         if (nextTime >= duration) {
-          if (proj.animation.loop) {
+          if (shouldLoop) {
             nextTime = nextTime % duration;
           } else {
             nextTime = duration;
@@ -152,7 +156,7 @@ export const LivePreviewStudio: React.FC<LivePreviewStudioProps> = ({
   };
 
   const templateMeta = getTemplateMetadata(project.templateId);
-  const duration = Math.max(2, Math.min(10, project.animation.duration || 5));
+  const duration = getEffectiveProjectDuration(project);
 
   const getStageBackdropStyle = (): { className: string; style?: React.CSSProperties } => {
     switch (backdropMode) {

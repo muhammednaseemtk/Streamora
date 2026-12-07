@@ -399,6 +399,52 @@ export function computeCtaGroupLayout(
 ): CtaGroupLayout {
   const followVisible = project.followButton.visible;
   const sub = project.subscribeButton;
+  const altEnabled = Boolean(project.alternating?.enabled);
+
+  if (altEnabled) {
+    const label = sub?.text.trim() || 'SUBSCRIBE';
+    const sizeScale = clamp(Number.isFinite(sub?.size) ? sub.size : 1, 0.75, 1.25);
+    const rawSubH = Math.round(config.followH * sizeScale);
+    const fontSize = Math.max(11, Math.min(24, Math.round(rawSubH * 0.4)));
+
+    ctx.save();
+    ctx.font = `800 ${fontSize}px "Chakra Petch", "Space Grotesk", "Inter", sans-serif`;
+    const labelW = ctx.measureText(label).width;
+    ctx.restore();
+
+    const maxW = config.align === 'center' ? config.maxGroupWidth ?? 392 : 260;
+    const rawSubW = Math.round(
+      clamp(Math.max(config.followH * 2.1, labelW + rawSubH * 0.85), 96, Math.min(260, maxW))
+    );
+
+    const followRect: ButtonRect | null = followVisible
+      ? {
+          x:
+            config.align === 'center'
+              ? config.anchorX - config.followW / 2
+              : config.anchorX - config.followW,
+          y: config.centerY - config.followH / 2,
+          w: config.followW,
+          h: config.followH,
+        }
+      : null;
+
+    const subscribeRect: ButtonRect = {
+      x:
+        config.align === 'center'
+          ? config.anchorX - rawSubW / 2
+          : config.anchorX - rawSubW,
+      y: config.centerY - rawSubH / 2,
+      w: rawSubW,
+      h: rawSubH,
+    };
+
+    return {
+      followRect,
+      subscribeRect,
+      totalWidth: Math.max(followVisible ? config.followW : 0, rawSubW),
+    };
+  }
 
   if (!sub?.enabled) {
     if (!followVisible) {
@@ -525,55 +571,65 @@ export function drawSubscribeButton(
   w: number,
   h: number,
   project: OverlayProject,
-  timeline: TimelineState
+  timeline: TimelineState,
+  options?: {
+    skipEntrance?: boolean;
+    extraGlowBlur?: number;
+  }
 ): void {
   const sub = project.subscribeButton;
-  if (!sub?.enabled) return;
+  if (!sub?.enabled && !options?.skipEntrance) return;
 
-  const label = sub.text.trim() || 'SUBSCRIBE';
-  const bgColor = sub.backgroundColor || '#FFFFFF';
-  const textColor = sub.textColor || '#080B0D';
+  const label = sub?.text.trim() || 'SUBSCRIBE';
+  const bgColor = sub?.backgroundColor || '#FFFFFF';
+  const textColor = sub?.textColor || '#080B0D';
   const radius = clamp(
-    Number.isFinite(sub.borderRadius) ? sub.borderRadius : 26,
+    Number.isFinite(sub?.borderRadius) ? sub.borderRadius : 26,
     0,
     Math.min(w, h) / 2
   );
 
-  const anim: SubscribeAnimation = sub.animation ?? 'slide-in';
+  const anim: SubscribeAnimation = sub?.animation ?? 'slide-in';
   let animAlpha = 1;
   let animOffsetX = 0;
   let animScale = 1;
   let pulseGlow = 0;
 
-  switch (anim) {
-    case 'fade-in': {
-      animAlpha = staggerProgress(timeline, 0.22, 0.48);
-      break;
+  if (!options?.skipEntrance) {
+    switch (anim) {
+      case 'fade-in': {
+        animAlpha = staggerProgress(timeline, 0.22, 0.48);
+        break;
+      }
+      case 'slide-in': {
+        const p = staggerProgress(timeline, 0.22, 0.5);
+        animAlpha = clamp(p * 1.4, 0, 1);
+        animOffsetX = (1 - p) * 20;
+        break;
+      }
+      case 'scale-reveal': {
+        const raw = clamp((timeline.activeTime - 0.22) / 0.48, 0, 1);
+        const p = easeOutBack(raw);
+        animAlpha = clamp(raw * 2.1, 0, 1);
+        animScale = 0.65 + 0.35 * p;
+        break;
+      }
+      case 'glow-pulse': {
+        const p = staggerProgress(timeline, 0.2, 0.42);
+        const wave = 0.5 + 0.5 * Math.sin(timeline.activeTime * 4.2);
+        animAlpha = p;
+        animScale = 1 + 0.03 * wave;
+        pulseGlow = wave;
+        break;
+      }
+      case 'none':
+      default:
+        break;
     }
-    case 'slide-in': {
-      const p = staggerProgress(timeline, 0.22, 0.5);
-      animAlpha = clamp(p * 1.4, 0, 1);
-      animOffsetX = (1 - p) * 20;
-      break;
-    }
-    case 'scale-reveal': {
-      const raw = clamp((timeline.activeTime - 0.22) / 0.48, 0, 1);
-      const p = easeOutBack(raw);
-      animAlpha = clamp(raw * 2.1, 0, 1);
-      animScale = 0.65 + 0.35 * p;
-      break;
-    }
-    case 'glow-pulse': {
-      const p = staggerProgress(timeline, 0.2, 0.42);
-      const wave = 0.5 + 0.5 * Math.sin(timeline.activeTime * 4.2);
-      animAlpha = p;
-      animScale = 1 + 0.03 * wave;
-      pulseGlow = wave;
-      break;
-    }
-    case 'none':
-    default:
-      break;
+  } else if (anim === 'glow-pulse') {
+    const wave = 0.5 + 0.5 * Math.sin(timeline.activeTime * 4.2);
+    animScale = 1 + 0.03 * wave;
+    pulseGlow = wave;
   }
 
   if (animAlpha <= 0.002) return;
@@ -588,15 +644,21 @@ export function drawSubscribeButton(
   ctx.scale(animScale, animScale);
   ctx.translate(-cx, -cy);
 
-  if (sub.glow || anim === 'glow-pulse') {
+  const extraGlow = options?.extraGlowBlur ?? 0;
+  if (sub?.glow || anim === 'glow-pulse' || extraGlow > 0) {
     ctx.save();
     drawRoundedRectPath(ctx, drawX, y, w, h, radius);
     ctx.shadowColor = hexToRgba(
       bgColor,
       anim === 'glow-pulse' ? 0.55 + 0.35 * pulseGlow : 0.72
     );
-    ctx.shadowBlur =
-      anim === 'glow-pulse' ? (sub.glow ? 18 : 12) + 14 * pulseGlow : 18;
+    const baseBlur =
+      anim === 'glow-pulse'
+        ? (sub?.glow ? 18 : 12) + 14 * pulseGlow
+        : sub?.glow
+          ? 18
+          : 0;
+    ctx.shadowBlur = baseBlur + extraGlow;
     ctx.fillStyle = bgColor;
     ctx.fill();
     ctx.restore();
@@ -659,6 +721,55 @@ export function drawCtaButtons(
   }
 ): CtaGroupLayout {
   const layout = computeCtaGroupLayout(ctx, project, config);
+  const alt = timeline.alternating;
+
+  if (alt) {
+    if (layout.followRect && alt.followAlpha > 0.005) {
+      const r = layout.followRect;
+      const cx = r.x + r.w / 2 + alt.followOffsetX;
+      const cy = r.y + r.h / 2 + alt.followOffsetY;
+      ctx.save();
+      ctx.globalAlpha *= alt.followAlpha;
+      ctx.translate(cx, cy);
+      ctx.scale(alt.followScale, alt.followScale);
+      ctx.translate(-cx, -cy);
+      ctx.translate(alt.followOffsetX, alt.followOffsetY);
+
+      if (alt.followGlowBoost > 0.5) {
+        const shape = project.followButton.shape;
+        const radius = shape === 'pill' ? r.h / 2 : shape === 'rounded' ? 10 : 3;
+        ctx.save();
+        drawRoundedRectPath(ctx, r.x, r.y, r.w, r.h, radius);
+        ctx.shadowColor = hexToRgba(accent, 0.85);
+        ctx.shadowBlur = alt.followGlowBoost;
+        ctx.fillStyle = accent;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawFollowButton(ctx, r.x, r.y, r.w, r.h, project, timeline, accent, followOptions);
+      ctx.restore();
+    }
+
+    if (layout.subscribeRect && alt.subscribeAlpha > 0.005) {
+      const r = layout.subscribeRect;
+      const cx = r.x + r.w / 2 + alt.subscribeOffsetX;
+      const cy = r.y + r.h / 2 + alt.subscribeOffsetY;
+      ctx.save();
+      ctx.globalAlpha *= alt.subscribeAlpha;
+      ctx.translate(cx, cy);
+      ctx.scale(alt.subscribeScale, alt.subscribeScale);
+      ctx.translate(-cx, -cy);
+      ctx.translate(alt.subscribeOffsetX, alt.subscribeOffsetY);
+      drawSubscribeButton(ctx, r.x, r.y, r.w, r.h, project, timeline, {
+        skipEntrance: true,
+        extraGlowBlur: alt.subscribeGlowBoost,
+      });
+      ctx.restore();
+    }
+
+    return layout;
+  }
 
   if (layout.followRect) {
     drawFollowButton(

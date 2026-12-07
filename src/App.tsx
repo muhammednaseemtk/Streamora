@@ -16,6 +16,10 @@ import {
   TEMPLATES,
 } from './data/templates';
 import {
+  getAlternatingCycleDuration,
+  getEffectiveProjectDuration,
+} from './engine/timeline';
+import {
   clearAllStoredData,
   loadActiveProject,
   loadBackdropPreference,
@@ -69,7 +73,10 @@ export const App: React.FC = () => {
   const [customColor, setCustomColor] = useState<string>(initialBackdrop.customColor);
 
   const [exportConfig, setExportConfig] = useState<ExportConfig>(() =>
-    createDefaultExportConfig(loadUserSettings(), loadActiveProject().animation.duration)
+    createDefaultExportConfig(
+      loadUserSettings(),
+      getEffectiveProjectDuration(loadActiveProject())
+    )
   );
 
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
@@ -107,6 +114,19 @@ export const App: React.FC = () => {
   useEffect(() => {
     saveBackdropPreference({ mode: backdropMode, customColor });
   }, [backdropMode, customColor]);
+
+  const altSyncKey = project.alternating.enabled
+    ? `on:${getAlternatingCycleDuration(project.alternating)}`
+    : 'off';
+  const prevAltSyncKeyRef = useRef(altSyncKey);
+  useEffect(() => {
+    if (prevAltSyncKeyRef.current === altSyncKey) return;
+    prevAltSyncKeyRef.current = altSyncKey;
+    setExportConfig((c) => ({
+      ...c,
+      duration: getEffectiveProjectDuration(project),
+    }));
+  }, [altSyncKey, project]);
 
   const handleUpdateProject = useCallback(
     (updater: (prev: OverlayProject) => OverlayProject) => {
@@ -150,6 +170,11 @@ export const App: React.FC = () => {
     setIsPlaying(true);
   }, []);
 
+  const handleSeekPreview = useCallback((timeSeconds: number, pause = true) => {
+    timeRef.current = timeSeconds;
+    setIsPlaying(!pause);
+  }, []);
+
   const handleSaveCurrentDesign = useCallback(
     (customName?: string) => {
       const now = new Date().toISOString();
@@ -171,7 +196,7 @@ export const App: React.FC = () => {
     (design: OverlayProject) => {
       const normalized = normalizeProject(design);
       setProject(normalized);
-      setExportConfig((c) => ({ ...c, duration: normalized.animation.duration }));
+      setExportConfig((c) => ({ ...c, duration: getEffectiveProjectDuration(normalized) }));
       timeRef.current = 0;
       setIsPlaying(true);
       setActiveSection('dashboard');
@@ -215,7 +240,7 @@ export const App: React.FC = () => {
   const handleExportDesignDirect = useCallback((design: OverlayProject) => {
     const normalized = normalizeProject(design);
     setProject(normalized);
-    setExportConfig((c) => ({ ...c, duration: normalized.animation.duration }));
+    setExportConfig((c) => ({ ...c, duration: getEffectiveProjectDuration(normalized) }));
     setActiveSection('dashboard');
     setEditorTab('export');
   }, []);
@@ -396,13 +421,15 @@ export const App: React.FC = () => {
                   onUpdateProject={handleUpdateProject}
                   activeTab={editorTab}
                   onSelectTab={setEditorTab}
+                  onSeekPreview={handleSeekPreview}
+                  onReplayPreview={handleReplay}
                   exportSlot={
                     <ExportPanel
                       project={project}
                       exportConfig={exportConfig}
                       onChangeExportConfig={setExportConfig}
                       settings={settings}
-                      currentPlayhead={timeRef.current}
+                      playheadRef={timeRef}
                       onExportComplete={handleExportComplete}
                     />
                   }

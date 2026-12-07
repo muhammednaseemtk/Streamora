@@ -295,6 +295,14 @@ export function createDefaultProject(
       spacing: 12,
       animation: 'slide-in',
     },
+    alternating: {
+      enabled: false,
+      followDuration: 3,
+      subscribeDuration: 3,
+      transitionDuration: 0.5,
+      transition: 'fade',
+      loop: true,
+    },
     details: {
       title: 'LIVE ON KICK',
       subtitle: 'Daily FPS & Variety Streams',

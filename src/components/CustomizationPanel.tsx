@@ -11,8 +11,10 @@ import {
   MousePointerClick,
   Move,
   Palette,
+  Play,
   Plus,
   RefreshCw,
+  Repeat,
   RotateCcw,
   Sliders,
   Sparkles,
@@ -23,10 +25,12 @@ import {
   Video,
 } from 'lucide-react';
 import { KICK_GREEN } from '../data/templates';
-import { clamp } from '../engine/timeline';
+import { clamp, getAlternatingCycleDuration } from '../engine/timeline';
 import { resolveUsernamePlacement } from '../engine/usernamePlacement';
 import { formatFollowerNumber, processProfileImageFile } from '../utils/imageUtils';
 import type {
+  AlternatingConfig,
+  AlternatingTransition,
   AnimationEffects,
   EntranceAnimation,
   ExitAnimation,
@@ -42,6 +46,8 @@ interface CustomizationPanelProps {
   onUpdateProject: (updater: (prev: OverlayProject) => OverlayProject) => void;
   activeTab: EditorTab;
   onSelectTab: (tab: EditorTab) => void;
+  onSeekPreview?: (timeSeconds: number, pause?: boolean) => void;
+  onReplayPreview?: () => void;
   exportSlot: React.ReactNode;
 }
 
@@ -82,6 +88,14 @@ const SUBSCRIBE_ANIMATIONS: Array<{ id: SubscribeAnimation; label: string }> = [
   { id: 'slide-in', label: 'Slide In' },
   { id: 'scale-reveal', label: 'Scale Reveal' },
   { id: 'glow-pulse', label: 'Glow Pulse' },
+];
+
+const ALTERNATING_TRANSITIONS: Array<{ id: AlternatingTransition; label: string }> = [
+  { id: 'fade', label: 'Fade Out & In' },
+  { id: 'slide', label: 'Slide Transition' },
+  { id: 'scale', label: 'Scale Transition' },
+  { id: 'crossfade', label: 'Smooth Crossfade' },
+  { id: 'glow-reveal', label: 'Glow Reveal' },
 ];
 
 function VisibilityToggle({
@@ -217,6 +231,8 @@ export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
   onUpdateProject,
   activeTab,
   onSelectTab,
+  onSeekPreview,
+  onReplayPreview,
   exportSlot,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -271,6 +287,18 @@ export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
       },
     }));
   };
+
+  const updateAlternating = (patch: Partial<AlternatingConfig>) => {
+    onUpdateProject((p) => ({
+      ...p,
+      alternating: {
+        ...p.alternating,
+        ...patch,
+      },
+    }));
+  };
+
+  const alternatingCycleDuration = getAlternatingCycleDuration(project.alternating);
 
   const handleImageFile = async (file: File | undefined) => {
     if (!file) return;
@@ -1009,12 +1037,17 @@ export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
                 </button>
               </div>
 
-              {!project.subscribeButton.enabled ? (
+              {!project.subscribeButton.enabled && !project.alternating.enabled ? (
                 <p className="text-[11px] text-slate-400 leading-relaxed">
                   Optional button displayed immediately after FOLLOW. Enable Subscribe to customize text, colors, size, spacing, and animation.
                 </p>
               ) : (
                 <div className="space-y-3.5 pt-0.5">
+                  {!project.subscribeButton.enabled && project.alternating.enabled && (
+                    <p className="text-[11px] text-[#53FC18] bg-[#53FC18]/10 border border-[#53FC18]/25 rounded-lg px-2.5 py-1.5">
+                      Subscribe styling is active for Alternating FOLLOW / SUBSCRIBE mode.
+                    </p>
+                  )}
                   {/* Text & Quick Presets */}
                   <div className="flex gap-2">
                     <input
@@ -1221,6 +1254,233 @@ export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
                           </button>
                         );
                       })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* F. ALTERNATING FOLLOW & SUBSCRIBE */}
+            <section
+              className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3.5"
+              data-testid="alternating-section"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Repeat className="h-4 w-4 shrink-0 text-[#53FC18]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                    Alternating
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextEnabled = !project.alternating.enabled;
+                    updateAlternating({ enabled: nextEnabled });
+                    if (nextEnabled) {
+                      onReplayPreview?.();
+                    }
+                  }}
+                  data-testid="alternating-toggle-btn"
+                  aria-pressed={project.alternating.enabled}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer shrink-0 ${
+                    project.alternating.enabled
+                      ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                      : 'bg-white/5 border-white/10 text-slate-300 hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  <span>
+                    {project.alternating.enabled
+                      ? 'Disable Alternating'
+                      : 'Enable Alternating'}
+                  </span>
+                </button>
+              </div>
+
+              {!project.alternating.enabled ? (
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Automatically cycle between FOLLOW and SUBSCRIBE in a single animated slot (FOLLOW → SUBSCRIBE → FOLLOW).
+                </p>
+              ) : (
+                <div className="space-y-3.5 pt-0.5">
+                  <div className="flex items-center justify-between rounded-lg bg-[#14191D] border border-white/10 px-3 py-2 text-[11px]">
+                    <span className="text-slate-300">
+                      FOLLOW → SUBSCRIBE → FOLLOW
+                    </span>
+                    <span
+                      className="font-mono font-bold text-[#53FC18]"
+                      data-testid="alternating-cycle-readout"
+                    >
+                      {alternatingCycleDuration.toFixed(1)}s cycle
+                    </span>
+                  </div>
+
+                  {/* Display & Transition Durations */}
+                  <div className="space-y-2.5">
+                    <div>
+                      <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                        <span>FOLLOW Display Duration</span>
+                        <span className="font-mono text-slate-200">
+                          {project.alternating.followDuration.toFixed(1)}s
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.5}
+                        max={10}
+                        step={0.5}
+                        value={project.alternating.followDuration}
+                        onChange={(e) =>
+                          updateAlternating({
+                            followDuration: parseFloat(e.target.value),
+                          })
+                        }
+                        data-testid="alternating-follow-duration-slider"
+                        aria-label="FOLLOW display duration"
+                        className="studio-slider w-full"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                        <span>SUBSCRIBE Display Duration</span>
+                        <span className="font-mono text-slate-200">
+                          {project.alternating.subscribeDuration.toFixed(1)}s
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.5}
+                        max={10}
+                        step={0.5}
+                        value={project.alternating.subscribeDuration}
+                        onChange={(e) =>
+                          updateAlternating({
+                            subscribeDuration: parseFloat(e.target.value),
+                          })
+                        }
+                        data-testid="alternating-subscribe-duration-slider"
+                        aria-label="SUBSCRIBE display duration"
+                        className="studio-slider w-full"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                        <span>Transition Duration</span>
+                        <span className="font-mono text-slate-200">
+                          {project.alternating.transitionDuration.toFixed(1)}s
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={2}
+                        step={0.1}
+                        value={project.alternating.transitionDuration}
+                        onChange={(e) =>
+                          updateAlternating({
+                            transitionDuration: parseFloat(e.target.value),
+                          })
+                        }
+                        data-testid="alternating-transition-duration-slider"
+                        aria-label="Alternating transition duration"
+                        className="studio-slider w-full"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Transition Style */}
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1.5">
+                      Animation Style
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      {ALTERNATING_TRANSITIONS.map((styleOpt) => {
+                        const active = project.alternating.transition === styleOpt.id;
+                        return (
+                          <button
+                            key={styleOpt.id}
+                            type="button"
+                            onClick={() =>
+                              updateAlternating({ transition: styleOpt.id })
+                            }
+                            data-testid={`alternating-style-${styleOpt.id}`}
+                            className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold border text-center transition cursor-pointer ${
+                              active
+                                ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                                : 'bg-[#14191D] border-white/10 text-slate-300 hover:border-white/25'
+                            }`}
+                          >
+                            {styleOpt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Loop Toggle */}
+                  <label className="flex items-center justify-between rounded-lg bg-[#14191D] border border-white/10 px-3 py-2 text-xs text-slate-200 cursor-pointer">
+                    <span>Loop Alternating Animation</span>
+                    <input
+                      type="checkbox"
+                      checked={project.alternating.loop}
+                      onChange={(e) =>
+                        updateAlternating({ loop: e.target.checked })
+                      }
+                      data-testid="alternating-loop-toggle"
+                      className="accent-[#53FC18]"
+                    />
+                  </label>
+
+                  {/* Preview & Replay Controls */}
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] text-slate-400">
+                      Preview & Replay
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSeekPreview?.(
+                            Math.min(
+                              project.alternating.followDuration * 0.5,
+                              Math.max(0.5, project.alternating.followDuration - 0.1)
+                            ),
+                            true
+                          )
+                        }
+                        data-testid="alternating-preview-follow-btn"
+                        className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#14191D] border border-white/10 px-2 py-2 text-[11px] font-semibold text-slate-200 hover:border-[#53FC18]/50 hover:text-[#53FC18] transition cursor-pointer"
+                      >
+                        <Play className="h-3 w-3 shrink-0 text-[#53FC18]" />
+                        <span className="truncate">FOLLOW</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSeekPreview?.(
+                            project.alternating.followDuration +
+                              project.alternating.transitionDuration +
+                              project.alternating.subscribeDuration * 0.5,
+                            true
+                          )
+                        }
+                        data-testid="alternating-preview-subscribe-btn"
+                        className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#14191D] border border-white/10 px-2 py-2 text-[11px] font-semibold text-slate-200 hover:border-[#53FC18]/50 hover:text-[#53FC18] transition cursor-pointer"
+                      >
+                        <Play className="h-3 w-3 shrink-0 text-[#53FC18]" />
+                        <span className="truncate">SUBSCRIBE</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onReplayPreview?.()}
+                        data-testid="alternating-replay-btn"
+                        className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#53FC18]/15 border border-[#53FC18]/50 px-2 py-2 text-[11px] font-bold text-[#53FC18] hover:bg-[#53FC18]/25 transition cursor-pointer"
+                      >
+                        <RotateCcw className="h-3 w-3 shrink-0" />
+                        <span>Replay</span>
+                      </button>
                     </div>
                   </div>
                 </div>

@@ -19,6 +19,10 @@ import {
   type ExportProgress,
   type ExportResult,
 } from '../engine/exportEngine';
+import {
+  computeAlternatingState,
+  getEffectiveProjectDuration,
+} from '../engine/timeline';
 import { formatBytes } from '../utils/imageUtils';
 import type {
   ExportConfig,
@@ -35,7 +39,7 @@ interface ExportPanelProps {
   exportConfig: ExportConfig;
   onChangeExportConfig: (updater: (prev: ExportConfig) => ExportConfig) => void;
   settings: UserSettings;
-  currentPlayhead: number;
+  playheadRef: React.MutableRefObject<number>;
   onExportComplete: (result: ExportResult, downloadUrl: string) => void;
 }
 
@@ -93,7 +97,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   exportConfig,
   onChangeExportConfig,
   settings,
-  currentPlayhead,
+  playheadRef,
   onExportComplete,
 }) => {
   const [capabilities, setCapabilities] = useState<ExportCapabilities | null>(null);
@@ -160,7 +164,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
 
     try {
       const result = await runOverlayExport(project, activeConfig, {
-        captureTimeSeconds: currentPlayhead,
+        captureTimeSeconds: playheadRef.current,
         autoVerifyAlpha: settings.autoVerifyAlpha,
         onProgress: setProgress,
         signal: controller.signal,
@@ -344,6 +348,18 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           Render Settings
         </h3>
 
+        {exportConfig.format === 'png' && project.alternating?.enabled && (
+          <div className="rounded-xl bg-[#53FC18]/10 border border-[#53FC18]/30 px-3 py-2 text-[11px] text-slate-200">
+            Static PNG exports the currently selected preview button state:{' '}
+            <strong className="text-[#53FC18] uppercase">
+              {computeAlternatingState(project.alternating, playheadRef.current)
+                .activeButton === 'subscribe'
+                ? project.subscribeButton.text.trim() || 'SUBSCRIBE'
+                : project.followButton.text.trim() || 'FOLLOW'}
+            </strong>
+          </div>
+        )}
+
         {exportConfig.format !== 'png' && (
           <div className="grid grid-cols-2 gap-2.5">
             <div>
@@ -376,25 +392,28 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                   onClick={() =>
                     onChangeExportConfig((c) => ({
                       ...c,
-                      duration: project.animation.duration,
+                      duration: getEffectiveProjectDuration(project),
                     }))
                   }
                   className="text-[10px] text-[#53FC18] hover:underline cursor-pointer"
                 >
-                  Match ({project.animation.duration}s)
+                  Match ({getEffectiveProjectDuration(project)}s)
                 </button>
               </div>
               <input
                 type="number"
                 min={2}
-                max={10}
+                max={project.alternating?.enabled ? 35 : 10}
                 step={0.5}
                 value={exportConfig.duration}
                 onChange={(e) => {
+                  const maxDur = project.alternating?.enabled ? 35 : 10;
                   const val = parseFloat(e.target.value || '5');
                   onChangeExportConfig((c) => ({
                     ...c,
-                    duration: Number.isNaN(val) ? 5 : Math.min(10, Math.max(2, val)),
+                    duration: Number.isNaN(val)
+                      ? 5
+                      : Math.min(maxDur, Math.max(2, val)),
                   }));
                 }}
                 className="w-full rounded-lg bg-[#14191D] border border-white/15 px-3 py-1.5 text-xs font-mono text-white"
