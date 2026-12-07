@@ -1,8 +1,9 @@
 import type {
   ButtonShape,
   OverlayProject,
+  SubscribeAnimation,
 } from '../types/overlay';
-import type { TimelineState } from './timeline';
+import { clamp, easeOutBack, staggerProgress, type TimelineState } from './timeline';
 import { formatFollowerNumber } from '../utils/imageUtils';
 import { drawOfficialKickLogo, KICK_BRAND_GREEN } from './kickLogo';
 
@@ -367,6 +368,325 @@ export function drawFollowButton(
   ctx.fillText(label, cx, cy + 1, w - 20);
 
   ctx.restore();
+}
+
+export interface ButtonRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface CtaLayoutConfig {
+  anchorX: number;
+  centerY: number;
+  followW: number;
+  followH: number;
+  align: 'right' | 'center';
+  maxGroupWidth?: number;
+}
+
+export interface CtaGroupLayout {
+  followRect: ButtonRect | null;
+  subscribeRect: ButtonRect | null;
+  totalWidth: number;
+}
+
+export function computeCtaGroupLayout(
+  ctx: CanvasRenderingContext2D,
+  project: OverlayProject,
+  config: CtaLayoutConfig
+): CtaGroupLayout {
+  const followVisible = project.followButton.visible;
+  const sub = project.subscribeButton;
+
+  if (!sub?.enabled) {
+    if (!followVisible) {
+      return { followRect: null, subscribeRect: null, totalWidth: 0 };
+    }
+    const followX =
+      config.align === 'center'
+        ? config.anchorX - config.followW / 2
+        : config.anchorX - config.followW;
+    return {
+      followRect: {
+        x: followX,
+        y: config.centerY - config.followH / 2,
+        w: config.followW,
+        h: config.followH,
+      },
+      subscribeRect: null,
+      totalWidth: config.followW,
+    };
+  }
+
+  const label = sub.text.trim() || 'SUBSCRIBE';
+  const sizeScale = clamp(Number.isFinite(sub.size) ? sub.size : 1, 0.75, 1.25);
+  const rawSubH = Math.round(config.followH * sizeScale);
+  const fontSize = Math.max(11, Math.min(24, Math.round(rawSubH * 0.4)));
+
+  ctx.save();
+  ctx.font = `800 ${fontSize}px "Chakra Petch", "Space Grotesk", "Inter", sans-serif`;
+  const labelW = ctx.measureText(label).width;
+  ctx.restore();
+
+  const rawSubW = Math.round(
+    clamp(Math.max(config.followH * 2.1, labelW + rawSubH * 0.85), 96, 260)
+  );
+  const spacing = followVisible
+    ? clamp(Math.round(Number.isFinite(sub.spacing) ? sub.spacing : 12), 0, 40)
+    : 0;
+
+  if (config.align === 'center') {
+    const maxW = config.maxGroupWidth ?? 392;
+    if (!followVisible) {
+      const subW = Math.min(rawSubW, maxW);
+      return {
+        followRect: null,
+        subscribeRect: {
+          x: config.anchorX - subW / 2,
+          y: config.centerY - rawSubH / 2,
+          w: subW,
+          h: rawSubH,
+        },
+        totalWidth: subW,
+      };
+    }
+
+    let effFollowW = config.followW;
+    let effFollowH = config.followH;
+    let effSubW = rawSubW;
+    let effSubH = rawSubH;
+
+    if (effFollowW + spacing + effSubW > maxW) {
+      effFollowW = Math.min(config.followW, Math.round((maxW - spacing) * 0.5));
+      if (effFollowW + spacing + effSubW > maxW) {
+        const fit = Math.max(0.5, (maxW - spacing) / (effFollowW + effSubW));
+        effFollowW = Math.round(effFollowW * fit);
+        effFollowH = Math.round(effFollowH * fit);
+        effSubW = Math.round(effSubW * fit);
+        effSubH = Math.round(effSubH * fit);
+      }
+    }
+
+    const totalWidth = effFollowW + spacing + effSubW;
+    const startX = config.anchorX - totalWidth / 2;
+    return {
+      followRect: {
+        x: startX,
+        y: config.centerY - effFollowH / 2,
+        w: effFollowW,
+        h: effFollowH,
+      },
+      subscribeRect: {
+        x: startX + effFollowW + spacing,
+        y: config.centerY - effSubH / 2,
+        w: effSubW,
+        h: effSubH,
+      },
+      totalWidth,
+    };
+  }
+
+  const subX = config.anchorX - rawSubW;
+  const subRect: ButtonRect = {
+    x: subX,
+    y: config.centerY - rawSubH / 2,
+    w: rawSubW,
+    h: rawSubH,
+  };
+
+  if (!followVisible) {
+    return {
+      followRect: null,
+      subscribeRect: subRect,
+      totalWidth: rawSubW,
+    };
+  }
+
+  const followRect: ButtonRect = {
+    x: subX - spacing - config.followW,
+    y: config.centerY - config.followH / 2,
+    w: config.followW,
+    h: config.followH,
+  };
+
+  return {
+    followRect,
+    subscribeRect: subRect,
+    totalWidth: config.followW + spacing + rawSubW,
+  };
+}
+
+export function drawSubscribeButton(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  project: OverlayProject,
+  timeline: TimelineState
+): void {
+  const sub = project.subscribeButton;
+  if (!sub?.enabled) return;
+
+  const label = sub.text.trim() || 'SUBSCRIBE';
+  const bgColor = sub.backgroundColor || '#FFFFFF';
+  const textColor = sub.textColor || '#080B0D';
+  const radius = clamp(
+    Number.isFinite(sub.borderRadius) ? sub.borderRadius : 26,
+    0,
+    Math.min(w, h) / 2
+  );
+
+  const anim: SubscribeAnimation = sub.animation ?? 'slide-in';
+  let animAlpha = 1;
+  let animOffsetX = 0;
+  let animScale = 1;
+  let pulseGlow = 0;
+
+  switch (anim) {
+    case 'fade-in': {
+      animAlpha = staggerProgress(timeline, 0.22, 0.48);
+      break;
+    }
+    case 'slide-in': {
+      const p = staggerProgress(timeline, 0.22, 0.5);
+      animAlpha = clamp(p * 1.4, 0, 1);
+      animOffsetX = (1 - p) * 20;
+      break;
+    }
+    case 'scale-reveal': {
+      const raw = clamp((timeline.activeTime - 0.22) / 0.48, 0, 1);
+      const p = easeOutBack(raw);
+      animAlpha = clamp(raw * 2.1, 0, 1);
+      animScale = 0.65 + 0.35 * p;
+      break;
+    }
+    case 'glow-pulse': {
+      const p = staggerProgress(timeline, 0.2, 0.42);
+      const wave = 0.5 + 0.5 * Math.sin(timeline.activeTime * 4.2);
+      animAlpha = p;
+      animScale = 1 + 0.03 * wave;
+      pulseGlow = wave;
+      break;
+    }
+    case 'none':
+    default:
+      break;
+  }
+
+  if (animAlpha <= 0.002) return;
+
+  const drawX = x + animOffsetX;
+  const cx = drawX + w / 2;
+  const cy = y + h / 2;
+
+  ctx.save();
+  ctx.globalAlpha *= animAlpha;
+  ctx.translate(cx, cy);
+  ctx.scale(animScale, animScale);
+  ctx.translate(-cx, -cy);
+
+  if (sub.glow || anim === 'glow-pulse') {
+    ctx.save();
+    drawRoundedRectPath(ctx, drawX, y, w, h, radius);
+    ctx.shadowColor = hexToRgba(
+      bgColor,
+      anim === 'glow-pulse' ? 0.55 + 0.35 * pulseGlow : 0.72
+    );
+    ctx.shadowBlur =
+      anim === 'glow-pulse' ? (sub.glow ? 18 : 12) + 14 * pulseGlow : 18;
+    ctx.fillStyle = bgColor;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Base button fill
+  drawRoundedRectPath(ctx, drawX, y, w, h, radius);
+  ctx.fillStyle = bgColor;
+  ctx.fill();
+
+  // Subtle surface depth + sheen clipped cleanly inside button bounds
+  ctx.save();
+  drawRoundedRectPath(ctx, drawX, y, w, h, radius);
+  ctx.clip();
+
+  const depthGrad = ctx.createLinearGradient(drawX, y, drawX, y + h);
+  depthGrad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+  depthGrad.addColorStop(1, 'rgba(0, 0, 0, 0.14)');
+  ctx.fillStyle = depthGrad;
+  ctx.fillRect(drawX, y, w, h);
+
+  const sheenPhase = ((timeline.activeTime + 0.35) * 0.55) % 1.8;
+  if (sheenPhase < 1) {
+    const sx = drawX - w * 0.4 + sheenPhase * w * 1.8;
+    const sheen = ctx.createLinearGradient(sx, y, sx + w * 0.32, y + h);
+    sheen.addColorStop(0, 'rgba(255,255,255,0)');
+    sheen.addColorStop(0.5, 'rgba(255,255,255,0.28)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(drawX, y, w, h);
+  }
+  ctx.restore();
+
+  // Crisp subtle edge rim so dark button colors still read cleanly on dark cards
+  drawRoundedRectPath(ctx, drawX, y, w, h, radius);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Button text
+  ctx.fillStyle = textColor;
+  const fontSize = Math.max(11, Math.min(24, Math.round(h * 0.4)));
+  ctx.font = `800 ${fontSize}px "Chakra Petch", "Space Grotesk", "Inter", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, cy + 1, Math.max(24, w - 18));
+
+  ctx.restore();
+}
+
+export function drawCtaButtons(
+  ctx: CanvasRenderingContext2D,
+  project: OverlayProject,
+  timeline: TimelineState,
+  accent: string,
+  config: CtaLayoutConfig,
+  followOptions?: {
+    pressScale?: number;
+    rippleProgress?: number;
+  }
+): CtaGroupLayout {
+  const layout = computeCtaGroupLayout(ctx, project, config);
+
+  if (layout.followRect) {
+    drawFollowButton(
+      ctx,
+      layout.followRect.x,
+      layout.followRect.y,
+      layout.followRect.w,
+      layout.followRect.h,
+      project,
+      timeline,
+      accent,
+      followOptions
+    );
+  }
+
+  if (layout.subscribeRect) {
+    drawSubscribeButton(
+      ctx,
+      layout.subscribeRect.x,
+      layout.subscribeRect.y,
+      layout.subscribeRect.w,
+      layout.subscribeRect.h,
+      project,
+      timeline
+    );
+  }
+
+  return layout;
 }
 
 export function drawAnimatedBorderBeam(

@@ -536,11 +536,18 @@ export function drawUsernameElement(
   options?: {
     glow?: { color: string; blur: number };
     jitterX?: number;
+    defaultMaxWidthOverride?: number;
   }
 ): void {
   if (!project.username.visible) return;
   const p = resolveUsernamePlacement(project, ctx);
   const jx = options?.jitterX ?? 0;
+  const effectiveMaxRenderW =
+    options?.defaultMaxWidthOverride !== undefined &&
+    p.clampedOffsetX === 0 &&
+    p.layout.align === 'left'
+      ? Math.max(40, options.defaultMaxWidthOverride - p.badgeOffset)
+      : p.maxRenderW;
 
   if (p.layout.hasInlineKickIcon && project.details.showKickBadge) {
     drawKickBadge(ctx, p.iconX + jx, p.iconY, p.iconSize, accent);
@@ -551,7 +558,7 @@ export function drawUsernameElement(
     p.displayText,
     p.textDrawX + jx,
     p.drawY,
-    p.maxRenderW,
+    effectiveMaxRenderW,
     timeline.textReveal,
     p.font,
     '#FFFFFF',

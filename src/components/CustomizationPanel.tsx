@@ -3,6 +3,7 @@ import {
   AlignCenterHorizontal,
   AlignCenterVertical,
   Circle,
+  Crown,
   Eye,
   EyeOff,
   ImagePlus,
@@ -30,6 +31,8 @@ import type {
   EntranceAnimation,
   ExitAnimation,
   OverlayProject,
+  SubscribeAnimation,
+  SubscribeButtonConfig,
 } from '../types/overlay';
 
 export type EditorTab = 'identity' | 'motion' | 'export';
@@ -69,6 +72,17 @@ const EFFECT_TOGGLES: Array<{ key: keyof AnimationEffects; label: string }> = [
 ];
 
 const ACCENT_SWATCHES = ['#53FC18', '#00F0FF', '#A855F7', '#F97316', '#EF4444', '#FACC15'];
+
+const SUBSCRIBE_BG_SWATCHES = ['#FFFFFF', '#53FC18', '#00F0FF', '#A855F7', '#FACC15', '#EF4444'];
+const SUBSCRIBE_TEXT_SWATCHES = ['#080B0D', '#FFFFFF', '#53FC18'];
+
+const SUBSCRIBE_ANIMATIONS: Array<{ id: SubscribeAnimation; label: string }> = [
+  { id: 'none', label: 'None' },
+  { id: 'fade-in', label: 'Fade In' },
+  { id: 'slide-in', label: 'Slide In' },
+  { id: 'scale-reveal', label: 'Scale Reveal' },
+  { id: 'glow-pulse', label: 'Glow Pulse' },
+];
 
 function VisibilityToggle({
   visible,
@@ -244,6 +258,16 @@ export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
         ...p.username,
         offsetX: safeX,
         offsetY: safeY,
+      },
+    }));
+  };
+
+  const updateSubscribe = (patch: Partial<SubscribeButtonConfig>) => {
+    onUpdateProject((p) => ({
+      ...p,
+      subscribeButton: {
+        ...p.subscribeButton,
+        ...patch,
       },
     }));
   };
@@ -950,6 +974,257 @@ export const CustomizationPanel: React.FC<CustomizationPanelProps> = ({
                   <span>Pulse Motion</span>
                 </label>
               </div>
+            </section>
+
+            {/* E. SUBSCRIBE BUTTON */}
+            <section
+              className="rounded-xl bg-[#0F1317] border border-white/10 p-4 space-y-3.5"
+              data-testid="subscribe-section"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Crown className="h-4 w-4 shrink-0 text-[#53FC18]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-white truncate">
+                    Subscribe Button
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSubscribe({ enabled: !project.subscribeButton.enabled })
+                  }
+                  data-testid="subscribe-toggle-btn"
+                  aria-pressed={project.subscribeButton.enabled}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer shrink-0 ${
+                    project.subscribeButton.enabled
+                      ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                      : 'bg-white/5 border-white/10 text-slate-300 hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  <span>
+                    {project.subscribeButton.enabled
+                      ? 'Disable Subscribe'
+                      : 'Enable Subscribe'}
+                  </span>
+                </button>
+              </div>
+
+              {!project.subscribeButton.enabled ? (
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Optional button displayed immediately after FOLLOW. Enable Subscribe to customize text, colors, size, spacing, and animation.
+                </p>
+              ) : (
+                <div className="space-y-3.5 pt-0.5">
+                  {/* Text & Quick Presets */}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={project.subscribeButton.text}
+                      onChange={(e) => updateSubscribe({ text: e.target.value })}
+                      placeholder="SUBSCRIBE"
+                      data-testid="subscribe-text-input"
+                      className="flex-1 min-w-0 rounded-xl bg-[#14191D] border border-white/15 px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-[#53FC18]"
+                    />
+                    {['SUBSCRIBE', 'SUB NOW'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => updateSubscribe({ text: preset })}
+                        className="shrink-0 rounded-xl bg-white/5 border border-white/10 px-2.5 text-[11px] font-bold text-slate-300 hover:border-[#53FC18]/50 hover:text-[#53FC18] cursor-pointer"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Button Color & Text Color */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-lg bg-[#14191D] border border-white/10 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-300 font-medium">Button Color</span>
+                        <span className="font-mono text-slate-400 uppercase">
+                          {project.subscribeButton.backgroundColor}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {SUBSCRIBE_BG_SWATCHES.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            onClick={() => updateSubscribe({ backgroundColor: hex })}
+                            className={`h-5 w-5 rounded-full border cursor-pointer transition ${
+                              project.subscribeButton.backgroundColor.toUpperCase() === hex
+                                ? 'border-white scale-110'
+                                : 'border-white/25'
+                            }`}
+                            style={{ backgroundColor: hex }}
+                            aria-label={`Set subscribe button color ${hex}`}
+                          />
+                        ))}
+                        <input
+                          type="color"
+                          value={project.subscribeButton.backgroundColor}
+                          onChange={(e) =>
+                            updateSubscribe({ backgroundColor: e.target.value })
+                          }
+                          data-testid="subscribe-bg-color-input"
+                          aria-label="Custom subscribe button color"
+                          className="h-5 w-7 rounded bg-transparent border border-white/20 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-[#14191D] border border-white/10 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-300 font-medium">Text Color</span>
+                        <span className="font-mono text-slate-400 uppercase">
+                          {project.subscribeButton.textColor}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {SUBSCRIBE_TEXT_SWATCHES.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            onClick={() => updateSubscribe({ textColor: hex })}
+                            className={`h-5 w-5 rounded-full border cursor-pointer transition ${
+                              project.subscribeButton.textColor.toUpperCase() === hex
+                                ? 'border-[#53FC18] scale-110'
+                                : 'border-white/25'
+                            }`}
+                            style={{ backgroundColor: hex }}
+                            aria-label={`Set subscribe text color ${hex}`}
+                          />
+                        ))}
+                        <input
+                          type="color"
+                          value={project.subscribeButton.textColor}
+                          onChange={(e) =>
+                            updateSubscribe({ textColor: e.target.value })
+                          }
+                          data-testid="subscribe-text-color-input"
+                          aria-label="Custom subscribe text color"
+                          className="h-5 w-7 rounded bg-transparent border border-white/20 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Size, Border Radius, Spacing */}
+                  <div className="space-y-2.5">
+                    <div>
+                      <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                        <span>Button Size</span>
+                        <span className="font-mono text-slate-200">
+                          {Math.round(project.subscribeButton.size * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.75}
+                        max={1.25}
+                        step={0.05}
+                        value={project.subscribeButton.size}
+                        onChange={(e) =>
+                          updateSubscribe({ size: parseFloat(e.target.value) })
+                        }
+                        data-testid="subscribe-size-slider"
+                        aria-label="Subscribe button size"
+                        className="studio-slider w-full"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                          <span>Border Radius</span>
+                          <span className="font-mono text-slate-200">
+                            {project.subscribeButton.borderRadius}px
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={30}
+                          step={1}
+                          value={project.subscribeButton.borderRadius}
+                          onChange={(e) =>
+                            updateSubscribe({
+                              borderRadius: parseInt(e.target.value, 10),
+                            })
+                          }
+                          data-testid="subscribe-radius-slider"
+                          aria-label="Subscribe button border radius"
+                          className="studio-slider w-full"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                          <span>Spacing from FOLLOW</span>
+                          <span className="font-mono text-slate-200">
+                            {project.subscribeButton.spacing}px
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={32}
+                          step={1}
+                          value={project.subscribeButton.spacing}
+                          onChange={(e) =>
+                            updateSubscribe({
+                              spacing: parseInt(e.target.value, 10),
+                            })
+                          }
+                          data-testid="subscribe-spacing-slider"
+                          aria-label="Subscribe spacing from FOLLOW"
+                          className="studio-slider w-full"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Glow Effect */}
+                  <label className="flex items-center justify-between rounded-lg bg-[#14191D] border border-white/10 px-3 py-2 text-xs text-slate-200 cursor-pointer">
+                    <span>Glow Effect</span>
+                    <input
+                      type="checkbox"
+                      checked={project.subscribeButton.glow}
+                      onChange={(e) => updateSubscribe({ glow: e.target.checked })}
+                      data-testid="subscribe-glow-toggle"
+                      className="accent-[#53FC18]"
+                    />
+                  </label>
+
+                  {/* Optional Entrance Animations */}
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1.5">
+                      Entrance Animation
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      {SUBSCRIBE_ANIMATIONS.map((animOpt) => {
+                        const active = project.subscribeButton.animation === animOpt.id;
+                        return (
+                          <button
+                            key={animOpt.id}
+                            type="button"
+                            onClick={() => updateSubscribe({ animation: animOpt.id })}
+                            data-testid={`subscribe-anim-${animOpt.id}`}
+                            className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold border text-center transition cursor-pointer ${
+                              active
+                                ? 'bg-[#53FC18]/15 border-[#53FC18] text-[#53FC18]'
+                                : 'bg-[#14191D] border-white/10 text-slate-300 hover:border-white/25'
+                            }`}
+                          >
+                            {animOpt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* E. CHANNEL DETAILS */}

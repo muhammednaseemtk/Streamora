@@ -284,6 +284,17 @@ export function createDefaultProject(
       pulse: true,
       visible: true,
     },
+    subscribeButton: {
+      enabled: false,
+      text: 'SUBSCRIBE',
+      backgroundColor: '#FFFFFF',
+      textColor: '#080B0D',
+      size: 1,
+      borderRadius: 26,
+      glow: true,
+      spacing: 12,
+      animation: 'slide-in',
+    },
     details: {
       title: 'LIVE ON KICK',
       subtitle: 'Daily FPS & Variety Streams',

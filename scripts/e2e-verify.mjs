@@ -208,6 +208,7 @@ async function main() {
         return {
           avatar: hashRect(258, 310, 100, 100),
           usernameZone: hashRect(380, 305, 460, 110),
+          usernameOnly: hashRect(380, 305, 250, 110),
           followButton: hashRect(860, 334, 164, 52),
         };
       });
@@ -253,6 +254,55 @@ async function main() {
       'Reset Position must restore exact default username pixels'
     );
     console.log('✓ Test 3b: Independent username position controls (X/Y, Center H/V, Reset) verified');
+
+    // 3c. Optional Subscribe Button toggle, customization, and instant live preview updates
+    const getRightCtaChecksum = async () => {
+      return await page.evaluate(() => {
+        const c = document.querySelector('[data-testid="live-preview-canvas"]');
+        const ctx = c.getContext('2d');
+        const d = ctx.getImageData(660, 320, 370, 80).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          sum = (sum * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 5 + d[i + 3] * 7) % 1000000007;
+        }
+        return sum;
+      });
+    };
+
+    const ctaBeforeSub = await getRightCtaChecksum();
+    await page.click('[data-testid="subscribe-toggle-btn"]');
+    await page.waitForTimeout(150);
+    const ctaWithSub = await getRightCtaChecksum();
+    assert(ctaWithSub !== ctaBeforeSub, 'Enabling Subscribe must render SUBSCRIBE button in live preview');
+
+    // Verify customizing Subscribe updates live preview without moving avatar or username
+    const regionsBeforeSubEdit = await getRegionChecksums();
+    await page.fill('[data-testid="subscribe-text-input"]', 'SUB CLUB');
+    await page.click('[aria-label="Set subscribe button color #A855F7"]');
+    await page.click('[aria-label="Set subscribe text color #FFFFFF"]');
+    await page.click('[data-testid="subscribe-anim-glow-pulse"]');
+    await page.waitForTimeout(150);
+    const ctaAfterSubEdit = await getRightCtaChecksum();
+    const regionsAfterSubEdit = await getRegionChecksums();
+    assert(ctaAfterSubEdit !== ctaWithSub, 'Customizing Subscribe button must update live preview');
+    assert(
+      regionsAfterSubEdit.avatar === regionsBeforeSubEdit.avatar,
+      'Profile image must remain unchanged when customizing Subscribe button'
+    );
+    assert(
+      regionsAfterSubEdit.usernameOnly === regionsBeforeSubEdit.usernameOnly,
+      'Username must remain unchanged when customizing Subscribe button'
+    );
+
+    // Verify disabling Subscribe restores exact pre-Subscribe CTA pixels
+    await page.click('[data-testid="subscribe-toggle-btn"]');
+    await page.waitForTimeout(150);
+    const ctaDisabledAgain = await getRightCtaChecksum();
+    assert(
+      ctaDisabledAgain === ctaBeforeSub,
+      'Disabling Subscribe must restore exact original banner pixels'
+    );
+    console.log('✓ Test 3c: Subscribe toggle, customization, and clean disable restore verified');
 
     // 4. Verify all 12 templates render cleanly with transparent corners and visible center
     for (const tplId of TEMPLATE_IDS) {
@@ -302,13 +352,18 @@ async function main() {
     assert(tPaused1 === tPaused2, `Pause should freeze playhead (${tPaused1} vs ${tPaused2})`);
     console.log('✓ Test 5 & 6: Animation controls, Play, Pause, and Replay work');
 
-    // Switch back to kick-classic and apply custom username position for export & persistence checks
+    // Switch back to kick-classic, apply custom username position, and enable customized Subscribe for export & persistence checks
     await page.click('[data-testid="quick-template-kick-classic"]');
     await page.click('[data-testid="editor-tab-identity"]');
     await page.fill('[data-testid="username-pos-x-number"]', '75');
     await page.locator('[data-testid="username-pos-x-number"]').blur();
     await page.fill('[data-testid="username-pos-y-number"]', '16');
     await page.locator('[data-testid="username-pos-y-number"]').blur();
+    await page.click('[data-testid="subscribe-toggle-btn"]');
+    await page.fill('[data-testid="subscribe-text-input"]', 'SUBSCRIBE');
+    await page.click('[aria-label="Set subscribe button color #A855F7"]');
+    await page.click('[aria-label="Set subscribe text color #FFFFFF"]');
+    await page.click('[data-testid="subscribe-anim-fade-in"]');
     await page.click('[data-testid="editor-tab-export"]');
 
     // Configure compact fast test export: 1280x720 @ 30fps, 2s duration
@@ -488,7 +543,7 @@ async function main() {
     assert(pngBuf[0] === 0x89 && pngBuf[1] === 0x50 && pngBuf[25] === 6, 'Static PNG must be valid RGBA PNG');
     console.log('✓ Test 10c: Static transparent PNG export verified');
 
-    // 13. Saved Projects survive page refresh (including username position)
+    // 13. Saved Projects survive page refresh (including username position & subscribe settings)
     await page.click('[data-testid="quick-save-design-btn"]');
     await page.waitForTimeout(200);
     await page.reload({ waitUntil: 'networkidle' });
@@ -501,10 +556,14 @@ async function main() {
       restoredPosX === '75' && restoredPosY === '16',
       `Username position must survive page refresh (got ${restoredPosX}, ${restoredPosY})`
     );
+    const restoredSubToggle = await page.getAttribute('[data-testid="subscribe-toggle-btn"]', 'aria-pressed');
+    assert(restoredSubToggle === 'true', 'Subscribe enabled state must survive page refresh');
+    const restoredSubText = await page.inputValue('[data-testid="subscribe-text-input"]');
+    assert(restoredSubText === 'SUBSCRIBE', `Subscribe text must survive page refresh (got ${restoredSubText})`);
     await page.click('nav button:has-text("My Designs")');
     const savedCardVisible = await page.locator('text=CyberKick99').first().isVisible();
     assert(savedCardVisible, 'Saved design card must survive page refresh');
-    console.log('✓ Test 13: Saved projects, username position & uploaded images persist across page reload');
+    console.log('✓ Test 13: Saved projects, username position, Subscribe settings & uploaded images persist across page reload');
 
     // Template gallery live canvas test
     await page.click('nav button:has-text("Kick Templates")');
