@@ -37,6 +37,20 @@ export function normalizeProject(saved: OverlayProject): OverlayProject {
     },
     followers: { ...base.followers, ...saved.followers },
     followButton: { ...base.followButton, ...saved.followButton },
+    subscribeButton: {
+      ...base.subscribeButton,
+      ...saved.subscribeButton,
+      enabled: Boolean(saved.subscribeButton?.enabled),
+      size: Number.isFinite(saved.subscribeButton?.size)
+        ? saved.subscribeButton.size
+        : base.subscribeButton.size,
+      borderRadius: Number.isFinite(saved.subscribeButton?.borderRadius)
+        ? saved.subscribeButton.borderRadius
+        : base.subscribeButton.borderRadius,
+      spacing: Number.isFinite(saved.subscribeButton?.spacing)
+        ? saved.subscribeButton.spacing
+        : base.subscribeButton.spacing,
+    },
     details: { ...base.details, ...saved.details },
     animation: {
       ...base.animation,

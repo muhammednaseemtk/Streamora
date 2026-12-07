@@ -2,7 +2,7 @@ import {
   drawAnimatedBorderBeam,
   drawAvatar,
   drawChamferedRectPath,
-  drawFollowButton,
+  drawCtaButtons,
   drawKickBadge,
   drawRoundedRectPath,
   drawSkewedRectPath,
@@ -70,9 +70,18 @@ export function drawAnimatedCounter({
     });
   }
 
+  const cta = drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: x + w - 26,
+    centerY: 0,
+    followW: 158,
+    followH: 50,
+    align: 'right',
+  });
   const textX = hasAvatar ? x + 178 : x + 42;
-  const btnW = project.followButton.visible ? 158 : 0;
-  const maxW = w - (hasAvatar ? 178 : 42) - (btnW ? btnW + 46 : 36);
+  const maxW = Math.max(
+    120,
+    w - (hasAvatar ? 178 : 42) - (cta.totalWidth ? cta.totalWidth + 46 : 36)
+  );
 
   // Username + title row
   if (project.details.showTitle && project.details.title.trim()) {
@@ -114,11 +123,9 @@ export function drawAnimatedCounter({
     }
   }
 
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 26, -25, btnW, 50, project, timeline, accent);
-  }
-
-  drawUsernameElement(ctx, project, timeline, accent);
+  drawUsernameElement(ctx, project, timeline, accent, {
+    defaultMaxWidthOverride: project.subscribeButton?.enabled ? maxW : undefined,
+  });
 
   ctx.restore();
 }
@@ -200,9 +207,18 @@ export function drawCyberpunkKick({
     });
   }
 
-  const btnW = project.followButton.visible ? 162 : 0;
+  const cta = drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: x + w - 34,
+    centerY: 0,
+    followW: 162,
+    followH: 50,
+    align: 'right',
+  });
   const textX = hasAvatar ? x + 156 + jitter * 0.5 : x + 46;
-  const maxW = w - (hasAvatar ? 156 : 46) - (btnW ? btnW + 52 : 40);
+  const maxW = Math.max(
+    120,
+    w - (hasAvatar ? 156 : 46) - (cta.totalWidth ? cta.totalWidth + 52 : 40)
+  );
 
   if (project.details.showTitle && project.details.title.trim()) {
     ctx.font = '700 12px "JetBrains Mono", monospace';
@@ -233,13 +249,10 @@ export function drawCyberpunkKick({
     ctx.fillText(parts.join('  //  '), textX, 46, maxW);
   }
 
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 34, -25, btnW, 50, project, timeline, accent);
-  }
-
   drawUsernameElement(ctx, project, timeline, accent, {
     glow: { color: hexToRgba(accent, 0.65), blur: 14 },
     jitterX: hasAvatar ? jitter * 0.5 : 0,
+    defaultMaxWidthOverride: project.subscribeButton?.enabled ? maxW : undefined,
   });
 
   ctx.restore();
@@ -371,9 +384,14 @@ export function drawGlassmorphismCard({
     ctx.fillText(project.details.socialUsername, 0, curY, w - 60);
   }
 
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, -120, y + h - 76, 240, 50, project, timeline, accent);
-  }
+  drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: 0,
+    centerY: y + h - 51,
+    followW: 240,
+    followH: 50,
+    align: 'center',
+    maxGroupWidth: w - 48,
+  });
 
   drawUsernameElement(ctx, project, timeline, accent);
 
@@ -445,9 +463,18 @@ export function drawEsportsBanner({
     });
   }
 
-  const btnW = project.followButton.visible ? 170 : 0;
+  const cta = drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: x + w - 34,
+    centerY: 0,
+    followW: 170,
+    followH: 52,
+    align: 'right',
+  });
   const textX = hasAvatar ? x + 178 : x + 52;
-  const maxW = w - (hasAvatar ? 178 : 52) - (btnW ? btnW + 58 : 42);
+  const maxW = Math.max(
+    120,
+    w - (hasAvatar ? 178 : 52) - (cta.totalWidth ? cta.totalWidth + 58 : 42)
+  );
 
   if (project.details.showTitle && project.details.title.trim()) {
     ctx.font = '800 12px "Chakra Petch", sans-serif';
@@ -477,11 +504,9 @@ export function drawEsportsBanner({
     ctx.fillText(meta.join('   |   '), textX, 47, maxW);
   }
 
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 34, -26, btnW, 52, project, timeline, accent);
-  }
-
-  drawUsernameElement(ctx, project, timeline, accent);
+  drawUsernameElement(ctx, project, timeline, accent, {
+    defaultMaxWidthOverride: project.subscribeButton?.enabled ? maxW : undefined,
+  });
 
   ctx.restore();
 }
@@ -531,11 +556,26 @@ export function drawFollowButtonShowcase({
     });
   }
 
-  const btnW = 190;
-  const btnX = x + w - btnW - 28;
-  const btnY = -28;
+  const cta = drawCtaButtons(
+    ctx,
+    project,
+    timeline,
+    accent,
+    {
+      anchorX: x + w - 28,
+      centerY: 0,
+      followW: 190,
+      followH: 56,
+      align: 'right',
+    },
+    {
+      pressScale: pressDepth,
+      rippleProgress: ripple,
+    }
+  );
   const textX = hasAvatar ? x + 152 : x + 36;
-  const maxW = w - (hasAvatar ? 152 : 36) - (btnW + 50);
+  const reservedW = Math.max(190, cta.totalWidth);
+  const maxW = Math.max(120, w - (hasAvatar ? 152 : 36) - (reservedW + 50));
 
   if (project.details.showTitle && project.details.title.trim()) {
     ctx.font = '700 12px "Chakra Petch", sans-serif';
@@ -579,20 +619,15 @@ export function drawFollowButtonShowcase({
     }
   }
 
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, btnX, btnY, btnW, 56, project, timeline, accent, {
-      pressScale: pressDepth,
-      rippleProgress: ripple,
-    });
-  }
-
-  drawUsernameElement(ctx, project, timeline, accent);
+  drawUsernameElement(ctx, project, timeline, accent, {
+    defaultMaxWidthOverride: project.subscribeButton?.enabled ? maxW : undefined,
+  });
 
   // Animated cursor pointer gliding onto the button
-  if (project.followButton.visible) {
+  if (project.followButton.visible && cta.followRect) {
     const approach = easeOutCubic(clamp(timeline.activeTime / 1.1, 0, 1));
-    const cursorX = btnX + btnW * 0.68 + (1 - approach) * 110;
-    const cursorY = btnY + 34 + (1 - approach) * 75;
+    const cursorX = cta.followRect.x + cta.followRect.w * 0.68 + (1 - approach) * 110;
+    const cursorY = cta.followRect.y + 34 + (1 - approach) * 75;
     const cursorScale = pressDepth < 0.98 ? 0.88 : 1;
 
     ctx.save();
@@ -732,9 +767,14 @@ export function drawIdentityReveal({
     ctx.fillText(project.details.socialUsername, 0, curY, w - 64);
   }
 
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, -110, y + h - 76, 220, 48, project, timeline, accent);
-  }
+  drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: 0,
+    centerY: y + h - 52,
+    followW: 220,
+    followH: 48,
+    align: 'center',
+    maxGroupWidth: w - 56,
+  });
 
   if (project.details.showKickBadge) {
     drawKickBadge(ctx, x + w - 48, y + 54, 26, accent);

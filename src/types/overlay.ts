@@ -21,6 +21,12 @@ export type TemplateId =
 
 export type CropShape = 'circle' | 'square';
 export type ButtonShape = 'pill' | 'rounded' | 'square';
+export type SubscribeAnimation =
+  | 'none'
+  | 'fade-in'
+  | 'slide-in'
+  | 'scale-reveal'
+  | 'glow-pulse';
 
 export type EntranceAnimation =
   | 'slide-left'
@@ -82,6 +88,18 @@ export interface FollowButtonConfig {
   visible: boolean;
 }
 
+export interface SubscribeButtonConfig {
+  enabled: boolean;
+  text: string;
+  backgroundColor: string;
+  textColor: string;
+  size: number;
+  borderRadius: number;
+  glow: boolean;
+  spacing: number;
+  animation: SubscribeAnimation;
+}
+
 export interface ChannelDetailsConfig {
   title: string;
   subtitle: string;
@@ -118,6 +136,7 @@ export interface OverlayProject {
   username: UsernameConfig;
   followers: FollowerConfig;
   followButton: FollowButtonConfig;
+  subscribeButton: SubscribeButtonConfig;
   details: ChannelDetailsConfig;
   animation: AnimationConfig;
   appearance: AppearanceConfig;

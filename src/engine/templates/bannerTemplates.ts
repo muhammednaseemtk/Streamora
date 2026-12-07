@@ -3,7 +3,7 @@ import {
   drawAnimatedBorderBeam,
   drawAvatar,
   drawChamferedRectPath,
-  drawFollowButton,
+  drawCtaButtons,
   drawRoundedRectPath,
   getDisplayFollowerText,
   hexToRgba,
@@ -107,6 +107,7 @@ function drawBannerTextStack(
         options?.glowUser && project.animation.effects.neonGlow
           ? { color: hexToRgba(accent, 0.7), blur: 16 * timeline.glowStrength }
           : undefined,
+      defaultMaxWidthOverride: project.subscribeButton?.enabled ? maxWidth : undefined,
     });
   }
 }
@@ -176,13 +177,18 @@ export function drawKickClassic({
     });
   }
 
-  const btnW = project.followButton.visible ? 164 : 0;
+  const cta = drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: x + w - 26,
+    centerY: 0,
+    followW: 164,
+    followH: 52,
+    align: 'right',
+  });
   const textX = hasAvatar ? x + 150 : x + 36;
-  const textMaxW = w - (hasAvatar ? 150 : 36) - (btnW ? btnW + 44 : 32);
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 26, -26, btnW, 52, project, timeline, accent);
-  }
+  const textMaxW = Math.max(
+    120,
+    w - (hasAvatar ? 150 : 36) - (cta.totalWidth ? cta.totalWidth + 44 : 32)
+  );
 
   drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
     usernameScale: 0.88,
@@ -262,13 +268,18 @@ export function drawNeonGreen({
     });
   }
 
-  const btnW = project.followButton.visible ? 168 : 0;
+  const cta = drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: x + w - 28,
+    centerY: 0,
+    followW: 168,
+    followH: 54,
+    align: 'right',
+  });
   const textX = hasAvatar ? x + 158 : x + 36;
-  const textMaxW = w - (hasAvatar ? 158 : 36) - (btnW ? btnW + 46 : 36);
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 28, -27, btnW, 54, project, timeline, accent);
-  }
+  const textMaxW = Math.max(
+    120,
+    w - (hasAvatar ? 158 : 36) - (cta.totalWidth ? cta.totalWidth + 46 : 36)
+  );
 
   drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
     usernameScale: 0.92,
@@ -333,13 +344,18 @@ export function drawModernProfile({
   ctx.clip();
   ctx.globalAlpha *= drawerProgress;
 
-  const btnW = project.followButton.visible ? 158 : 0;
+  const cta = drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: leftEdge + fullW - 22,
+    centerY: 0,
+    followW: 158,
+    followH: 50,
+    align: 'right',
+  });
   const textX = project.profile.visible ? leftEdge + 150 : leftEdge + 68;
-  const textMaxW = fullW - (project.profile.visible ? 150 : 68) - (btnW ? btnW + 46 : 36);
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, leftEdge + fullW - btnW - 22, -25, btnW, 50, project, timeline, accent);
-  }
+  const textMaxW = Math.max(
+    120,
+    fullW - (project.profile.visible ? 150 : 68) - (cta.totalWidth ? cta.totalWidth + 46 : 36)
+  );
 
   drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
     usernameScale: 0.88,
@@ -445,13 +461,18 @@ export function drawGamingHud({
     });
   }
 
-  const btnW = project.followButton.visible ? 158 : 0;
+  const cta = drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: x + w - 24,
+    centerY: 10,
+    followW: 158,
+    followH: 48,
+    align: 'right',
+  });
   const textX = hasAvatar ? x + 148 : x + 32;
-  const textMaxW = w - (hasAvatar ? 148 : 32) - (btnW ? btnW + 44 : 32);
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 24, -14, btnW, 48, project, timeline, accent);
-  }
+  const textMaxW = Math.max(
+    120,
+    w - (hasAvatar ? 148 : 32) - (cta.totalWidth ? cta.totalWidth + 44 : 32)
+  );
 
   drawBannerTextStack(ctx, textX, 6, textMaxW, project, timeline, accent, {
     usernameScale: 0.85,
@@ -516,13 +537,18 @@ export function drawMinimalNotification({
     });
   }
 
-  const btnW = project.followButton.visible ? 140 : 0;
+  const cta = drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: x + w - 22,
+    centerY: 0,
+    followW: 140,
+    followH: 42,
+    align: 'right',
+  });
   const textX = hasAvatar ? x + 132 : x + 36;
-  const textMaxW = w - (hasAvatar ? 132 : 36) - (btnW ? btnW + 38 : 28);
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 22, -21, btnW, 42, project, timeline, accent);
-  }
+  const textMaxW = Math.max(
+    120,
+    w - (hasAvatar ? 132 : 36) - (cta.totalWidth ? cta.totalWidth + 38 : 28)
+  );
 
   drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
     usernameScale: 0.8,
@@ -588,13 +614,18 @@ export function drawGlowingUsername({
     });
   }
 
-  const btnW = project.followButton.visible ? 160 : 0;
+  const cta = drawCtaButtons(ctx, project, timeline, accent, {
+    anchorX: x + w - 26,
+    centerY: 0,
+    followW: 160,
+    followH: 48,
+    align: 'right',
+  });
   const textX = hasAvatar ? x + 162 : x + 40;
-  const textMaxW = w - (hasAvatar ? 162 : 40) - (btnW ? btnW + 46 : 36);
-
-  if (project.followButton.visible) {
-    drawFollowButton(ctx, x + w - btnW - 26, -24, btnW, 48, project, timeline, accent);
-  }
+  const textMaxW = Math.max(
+    120,
+    w - (hasAvatar ? 162 : 40) - (cta.totalWidth ? cta.totalWidth + 46 : 36)
+  );
 
   drawBannerTextStack(ctx, textX, 0, textMaxW, project, timeline, accent, {
     usernameScale: 1.0,
