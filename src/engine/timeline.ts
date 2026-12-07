@@ -378,47 +378,45 @@ export function computeTimelineState(
     const altState = computeAlternatingState(alternating, timeSeconds);
     const speed = Math.max(0.4, Math.min(2.5, anim.speed || 1));
     const cycleDur = altState.cycleDuration;
+    const loopPhase = altState.cycleTime / cycleDur;
+    const borderTurns = Math.max(1, Math.round(cycleDur * speed * 0.42));
+    const lightTurns = Math.max(1, Math.round((cycleDur * speed * 1.65) / (Math.PI * 2)));
+    const pulseCycles = Math.max(1, Math.round(cycleDur * speed * 0.9));
+    const glowCycles = Math.max(1, Math.round((cycleDur * speed * 2.4) / (Math.PI * 2)));
+    const steadyTime = alternating.loop ? altState.cycleTime : Math.max(0, timeSeconds);
 
-    if (alternating.loop) {
-      // Seamless steady-state banner loop so buttons alternate continuously without mid-loop cutoffs
-      const loopPhase = altState.cycleTime / cycleDur;
-      const borderTurns = Math.max(1, Math.round(cycleDur * speed * 0.42));
-      const lightTurns = Math.max(1, Math.round((cycleDur * speed * 1.65) / (Math.PI * 2)));
-      const pulseCycles = Math.max(1, Math.round(cycleDur * speed * 0.9));
-      const glowCycles = Math.max(1, Math.round((cycleDur * speed * 2.4) / (Math.PI * 2)));
-
-      return {
-        localTime: altState.cycleTime,
-        normalizedTime: loopPhase,
-        activeTime: altState.cycleTime,
-        enterRaw: 1,
-        enterEased: 1,
-        exitRaw: 0,
-        exitEased: 0,
-        masterAlpha: 1,
-        translateX: 0,
-        translateY: 0,
-        scale: 1,
-        textReveal: 1,
-        counterProgress: 1,
-        pulse: anim.effects.pulseEffect
-          ? 0.5 + 0.5 * Math.sin(loopPhase * pulseCycles * Math.PI * 2)
-          : 0,
-        lightAngle: (loopPhase * lightTurns * Math.PI * 2) % (Math.PI * 2),
-        borderCycle: (loopPhase * borderTurns) % 1,
-        glowStrength: anim.effects.neonGlow
-          ? 0.72 + 0.28 * Math.sin(loopPhase * glowCycles * Math.PI * 2)
-          : 0,
-        alternating: altState,
-      };
-    }
-
-    const baseNonLoop = computeTimelineState(
-      { ...anim, duration: cycleDur, exit: 'none', loop: false },
-      timeSeconds
-    );
+    // Keep the entire parent banner container, profile image, username, Kick logo,
+    // follower count, background, border, and glow permanently visible in alternating mode.
     return {
-      ...baseNonLoop,
+      localTime: altState.cycleTime,
+      normalizedTime: loopPhase,
+      activeTime: steadyTime,
+      enterRaw: 1,
+      enterEased: 1,
+      exitRaw: 0,
+      exitEased: 0,
+      masterAlpha: 1,
+      translateX: 0,
+      translateY: 0,
+      scale: 1,
+      textReveal: 1,
+      counterProgress: 1,
+      pulse: anim.effects.pulseEffect
+        ? alternating.loop
+          ? 0.5 + 0.5 * Math.sin(loopPhase * pulseCycles * Math.PI * 2)
+          : 0.5 + 0.5 * Math.sin(steadyTime * speed * Math.PI * 1.8)
+        : 0,
+      lightAngle: alternating.loop
+        ? (loopPhase * lightTurns * Math.PI * 2) % (Math.PI * 2)
+        : (steadyTime * speed * 1.65) % (Math.PI * 2),
+      borderCycle: alternating.loop
+        ? (loopPhase * borderTurns) % 1
+        : (steadyTime * speed * 0.42) % 1,
+      glowStrength: anim.effects.neonGlow
+        ? alternating.loop
+          ? 0.72 + 0.28 * Math.sin(loopPhase * glowCycles * Math.PI * 2)
+          : 0.72 + 0.28 * Math.sin(steadyTime * speed * 2.4)
+        : 0,
       alternating: altState,
     };
   }
@@ -565,6 +563,9 @@ export function staggerProgress(
   offsetSeconds: number,
   windowSeconds = 0.55
 ): number {
+  if (timeline.alternating) {
+    return 1;
+  }
   const raw = clamp((timeline.activeTime - offsetSeconds) / windowSeconds, 0, 1);
   return easeOutCubic(raw);
 }

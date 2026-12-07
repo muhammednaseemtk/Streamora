@@ -6,6 +6,7 @@ import {
   computeTimelineState,
   getAlternatingCycleDuration,
   getEffectiveProjectDuration,
+  staggerProgress,
 } from '../src/engine/timeline';
 import { normalizeProject } from '../src/utils/storage';
 import type { AlternatingConfig, AlternatingTransition, OverlayProject } from '../src/types/overlay';
@@ -103,16 +104,53 @@ describe('Alternating Timeline & Loop Behaviour', () => {
     }
   });
 
-  it('keeps banner masterAlpha=1 across seamless alternating loop', () => {
-    const project = createDefaultProject();
-    project.alternating = alt;
-    expect(getEffectiveProjectDuration(project)).toBe(7);
+  it('keeps parent banner and staggered sub-elements permanently visible across 35s for loop=true and loop=false', () => {
+    const timestamps = [
+      0, 0.05, 0.2, 1.5, 3.25, 5.0, 6.75, 6.99,
+      7.0, 7.05, 10.25, 12.0,
+      14.0, 17.5, 19.0,
+      21.0, 24.5, 26.0,
+      28.0, 31.5, 33.0, 35.0,
+    ];
 
-    for (const t of [0, 1.5, 3.25, 5.0, 6.75, 7.0]) {
-      const state = computeTimelineState(project.animation, t, project.alternating);
-      expect(state.masterAlpha).toBe(1);
-      expect(state.alternating).not.toBeNull();
+    for (const loop of [true, false]) {
+      const project = createDefaultProject();
+      project.animation = {
+        ...project.animation,
+        entrance: 'slide-left',
+        exit: 'fade-out',
+        delay: 0.4,
+      };
+      project.alternating = { ...alt, loop };
+      expect(getEffectiveProjectDuration(project)).toBe(7);
+
+      for (const t of timestamps) {
+        const state = computeTimelineState(project.animation, t, project.alternating);
+        expect(state.alternating).not.toBeNull();
+        expect(state.masterAlpha).toBe(1);
+        expect(state.enterRaw).toBe(1);
+        expect(state.enterEased).toBe(1);
+        expect(state.exitRaw).toBe(0);
+        expect(state.exitEased).toBe(0);
+        expect(state.translateX).toBe(0);
+        expect(state.translateY).toBe(0);
+        expect(state.scale).toBe(1);
+        expect(state.textReveal).toBe(1);
+        expect(state.counterProgress).toBe(1);
+        expect(staggerProgress(state, 0.2, 0.5)).toBe(1);
+        expect(staggerProgress(state, 0.3, 0.5)).toBe(1);
+        expect(staggerProgress(state, 0.4, 0.5)).toBe(1);
+      }
     }
+  });
+
+  it('preserves normal parent entrance and stagger behavior when alternating is disabled', () => {
+    const project = createDefaultProject();
+    project.alternating = { ...alt, enabled: false };
+    const atZero = computeTimelineState(project.animation, 0, project.alternating);
+    expect(atZero.alternating).toBeNull();
+    expect(atZero.masterAlpha).toBe(0);
+    expect(staggerProgress(atZero, 0.2, 0.5)).toBe(0);
   });
 });
 

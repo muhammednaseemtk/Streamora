@@ -499,8 +499,9 @@ async function main() {
       ctx.fillRect(0, 0, c.width, c.height);
       const redCorner = ctx.getImageData(0, 0, 1, 1).data;
 
-      // Also inspect alternating FOLLOW (t=0.5s) and SUBSCRIBE (t=1.9s) frames inside exported WebM!
-      const sampleButtonRgb = async (seekSec) => {
+      // Also inspect alternating FOLLOW (t=0.02s, 0.5s, 2.75s) and SUBSCRIBE (t=1.9s) frames inside exported WebM
+      // and verify the parent banner stays permanently visible at every timestamp!
+      const inspectBannerAt = async (seekSec) => {
         video.currentTime = seekSec;
         await new Promise((res) => { video.onseeked = res; });
         const sc = document.createElement('canvas');
@@ -509,6 +510,14 @@ async function main() {
         const sctx = sc.getContext('2d');
         sctx.clearRect(0, 0, sc.width, sc.height);
         sctx.drawImage(video, 0, 0);
+
+        const countOpaque = (rx, ry, rw, rh) => {
+          const d = sctx.getImageData(rx, ry, rw, rh).data;
+          let opaque = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i + 3] >= 180) opaque++;
+          return opaque;
+        };
+
         // Sample right-side CTA button box on 1280x720 canvas (x=860..1024, y=334..386)
         const bd = sctx.getImageData(875, 340, 120, 40).data;
         let gSum = 0;
@@ -518,11 +527,17 @@ async function main() {
           bSum += bd[i + 2];
         }
         const px = bd.length / 4;
-        return { avgG: gSum / px, avgB: bSum / px };
+        return {
+          avgG: gSum / px,
+          avgB: bSum / px,
+          avatarOpaque: countOpaque(258, 310, 100, 100),
+          identityOpaque: countOpaque(380, 305, 290, 110),
+        };
       };
-      const followCtaRgb = await sampleButtonRgb(0.5);
-      const subCtaRgb = await sampleButtonRgb(1.9);
-      const loopBackFollowRgb = await sampleButtonRgb(2.75);
+      const startFollowCheck = await inspectBannerAt(0.02);
+      const followCtaRgb = await inspectBannerAt(0.5);
+      const subCtaRgb = await inspectBannerAt(1.9);
+      const loopBackFollowRgb = await inspectBannerAt(2.75);
 
       URL.revokeObjectURL(url);
       return {
@@ -534,6 +549,7 @@ async function main() {
         opaqueCount,
         greenBrightCount,
         redCorner: Array.from(redCorner),
+        startFollowCheck,
         followCtaRgb,
         subCtaRgb,
         loopBackFollowRgb,
@@ -544,6 +560,25 @@ async function main() {
     assert(videoDecodeCheck.cornerAlpha <= 5 && videoDecodeCheck.topRightAlpha <= 5, `Decoded WebM corners must be transparent (got ${videoDecodeCheck.cornerAlpha}, ${videoDecodeCheck.topRightAlpha})`);
     assert(videoDecodeCheck.opaqueCount > 200 && videoDecodeCheck.greenBrightCount > 20, `Decoded WebM must show crisp Kick green foreground (opaque=${videoDecodeCheck.opaqueCount}, green=${videoDecodeCheck.greenBrightCount})`);
     assert(videoDecodeCheck.redCorner[0] > 240 && videoDecodeCheck.redCorner[1] < 15, `Gameplay proxy must show cleanly through WebM transparent background (corner=${videoDecodeCheck.redCorner})`);
+    for (const [label, frameSample] of [
+      ['t=0.02s', videoDecodeCheck.startFollowCheck],
+      ['t=0.5s', videoDecodeCheck.followCtaRgb],
+      ['t=1.9s', videoDecodeCheck.subCtaRgb],
+      ['t=2.75s', videoDecodeCheck.loopBackFollowRgb],
+    ]) {
+      assert(
+        frameSample.avatarOpaque >= videoDecodeCheck.followCtaRgb.avatarOpaque * 0.94,
+        `WebM ${label} avatar must stay permanently visible (${frameSample.avatarOpaque} vs ${videoDecodeCheck.followCtaRgb.avatarOpaque})`
+      );
+      assert(
+        frameSample.identityOpaque >= videoDecodeCheck.followCtaRgb.identityOpaque * 0.94,
+        `WebM ${label} Kick logo/username/followers must stay permanently visible (${frameSample.identityOpaque} vs ${videoDecodeCheck.followCtaRgb.identityOpaque})`
+      );
+    }
+    assert(
+      videoDecodeCheck.startFollowCheck.avgG > videoDecodeCheck.startFollowCheck.avgB + 40,
+      `WebM at t=0.02s must show green FOLLOW button (${JSON.stringify(videoDecodeCheck.startFollowCheck)})`
+    );
     assert(
       videoDecodeCheck.followCtaRgb.avgG > videoDecodeCheck.followCtaRgb.avgB + 40,
       `WebM at t=0.5s must show green FOLLOW button (${JSON.stringify(videoDecodeCheck.followCtaRgb)})`
