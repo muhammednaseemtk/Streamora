@@ -51,6 +51,24 @@ export function normalizeProject(saved: OverlayProject): OverlayProject {
         ? saved.subscribeButton.spacing
         : base.subscribeButton.spacing,
     },
+    alternating: {
+      ...base.alternating,
+      ...saved.alternating,
+      enabled: Boolean(saved.alternating?.enabled),
+      followDuration: Number.isFinite(saved.alternating?.followDuration)
+        ? saved.alternating.followDuration
+        : base.alternating.followDuration,
+      subscribeDuration: Number.isFinite(saved.alternating?.subscribeDuration)
+        ? saved.alternating.subscribeDuration
+        : base.alternating.subscribeDuration,
+      transitionDuration: Number.isFinite(saved.alternating?.transitionDuration)
+        ? saved.alternating.transitionDuration
+        : base.alternating.transitionDuration,
+      loop:
+        typeof saved.alternating?.loop === 'boolean'
+          ? saved.alternating.loop
+          : base.alternating.loop,
+    },
     details: { ...base.details, ...saved.details },
     animation: {
       ...base.animation,

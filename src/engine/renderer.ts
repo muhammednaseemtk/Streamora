@@ -56,7 +56,11 @@ export function renderOverlayFrame(
   // CRITICAL: clear to pure transparent alpha=0 (never fill background!)
   ctx.clearRect(0, 0, width, height);
 
-  const timeline = computeTimelineState(project.animation, timeSeconds);
+  const timeline = computeTimelineState(
+    project.animation,
+    timeSeconds,
+    project.alternating
+  );
   if (timeline.masterAlpha <= 0.002) {
     return;
   }

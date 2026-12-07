@@ -779,11 +779,19 @@ async function exportStaticPng(
       message: 'Rendering crisp full-alpha static PNG...',
     });
 
-    // If current playhead sits inside initial delay (alpha=0), render mid-hero pose instead
+    // If current playhead sits inside initial delay (alpha=0), render mid-hero pose instead;
+    // when alternating loop is enabled, t=0 is already full alpha and represents the active button state.
     const safeTime =
-      captureTimeSeconds <= (project.animation.delay || 0) + 0.05
-        ? Math.min(config.duration * 0.48, (project.animation.delay || 0) + 1.4)
-        : captureTimeSeconds;
+      project.alternating?.enabled && project.alternating.loop
+        ? captureTimeSeconds
+        : captureTimeSeconds <= (project.animation.delay || 0) + 0.05
+          ? Math.min(
+              project.alternating?.enabled
+                ? (project.alternating.followDuration || 3) * 0.5
+                : config.duration * 0.48,
+              (project.animation.delay || 0) + 1.4
+            )
+          : captureTimeSeconds;
 
     drawFrameForExport(
       ctx,

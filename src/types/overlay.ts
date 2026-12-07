@@ -28,6 +28,13 @@ export type SubscribeAnimation =
   | 'scale-reveal'
   | 'glow-pulse';
 
+export type AlternatingTransition =
+  | 'fade'
+  | 'slide'
+  | 'scale'
+  | 'crossfade'
+  | 'glow-reveal';
+
 export type EntranceAnimation =
   | 'slide-left'
   | 'slide-right'
@@ -100,6 +107,15 @@ export interface SubscribeButtonConfig {
   animation: SubscribeAnimation;
 }
 
+export interface AlternatingConfig {
+  enabled: boolean;
+  followDuration: number;
+  subscribeDuration: number;
+  transitionDuration: number;
+  transition: AlternatingTransition;
+  loop: boolean;
+}
+
 export interface ChannelDetailsConfig {
   title: string;
   subtitle: string;
@@ -137,6 +153,7 @@ export interface OverlayProject {
   followers: FollowerConfig;
   followButton: FollowButtonConfig;
   subscribeButton: SubscribeButtonConfig;
+  alternating: AlternatingConfig;
   details: ChannelDetailsConfig;
   animation: AnimationConfig;
   appearance: AppearanceConfig;
