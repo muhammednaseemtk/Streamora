@@ -120,10 +120,33 @@ async function main() {
     await kickCanvas.waitFor({ state: 'visible' });
     console.log('✓ Original Kick Banner Generator Dashboard loads cleanly');
 
-    // 2. Navigate to Intro Video Creator
+    // 2. Navigate to Intro Video Creator (opens AI Intro Generator by default)
     await page.getByRole('button', { name: 'Intro Video Creator' }).click();
     await page.getByTestId('intro-studio-page').waitFor({ state: 'visible' });
-    console.log('✓ Opened Intro Video Creator Studio');
+    await page.getByTestId('ai-intro-generator-view').waitFor({ state: 'visible' });
+    console.log('✓ Opened AI Intro Generator Studio');
+
+    // 2b. Test AI Prompt -> Generate Scenes -> Edit/Regen Scene -> Save Project -> Export MP4
+    await page.getByTestId('ai-prompt-textarea').fill(
+      'Create a cinematic 3D gaming intro for my channel STREAMORAPRO. Start with blue lightning, electric particles and smoke. Reveal a gaming warrior, then display my channel name. End with STREAM STARTING SOON.'
+    );
+    await page.getByTestId('ai-generate-intro-btn').click();
+    await page.getByTestId('ai-scene-card-0').waitFor({ state: 'visible' });
+    await page.getByTestId('ai-regen-scene-1').click();
+    await page.getByTestId('ai-edit-scene-0').click();
+    await page.getByTestId('ai-logo-upload').setInputFiles(logoPath);
+    await page.getByTestId('ai-save-project-btn').click();
+    await page.getByTestId('ai-export-resolution').selectOption('1080x1080');
+    await page.getByTestId('ai-export-fps').selectOption('24');
+    await page.locator('[data-testid="ai-export-panel"] select').nth(3).selectOption('5');
+    await page.getByTestId('ai-export-format').selectOption('mp4');
+    await page.getByTestId('ai-start-export-btn').click();
+    await page.getByTestId('ai-download-result-btn').waitFor({ state: 'visible', timeout: 120000 });
+    console.log('✓ AI Intro Generator: prompt -> scenes -> edit -> save -> MP4 export verified');
+
+    // 2c. Switch to Timeline & Template Studio
+    await page.getByTestId('intro-mode-timeline-btn').click();
+    console.log('✓ Switched to Timeline & Template Studio');
 
     // 3. Upload Logo
     await page.getByTestId('intro-logo-upload').setInputFiles(logoPath);

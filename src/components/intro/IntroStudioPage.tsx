@@ -8,7 +8,9 @@ import {
   Layers,
   Trash2,
   Video,
+  Wand2,
 } from 'lucide-react';
+import { AiIntroGeneratorView } from './AiIntroGeneratorView';
 import {
   applyIntroPreset,
   applyIntroTemplate,
@@ -61,6 +63,9 @@ export const IntroStudioPage: React.FC<IntroStudioPageProps> = ({
   onExportComplete,
   showToast,
 }) => {
+  const [studioMode, setStudioMode] = useState<'ai-prompt' | 'timeline-studio'>(
+    'ai-prompt'
+  );
   const [editorTab, setEditorTab] = useState<IntroEditorTab>('branding');
   const [showTemplates, setShowTemplates] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
@@ -150,6 +155,47 @@ export const IntroStudioPage: React.FC<IntroStudioPageProps> = ({
 
   return (
     <div className="space-y-5" data-testid="intro-studio-page">
+      {/* Mode Switcher Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#14191D] border border-white/10 p-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setStudioMode('ai-prompt')}
+            data-testid="intro-mode-ai-btn"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition cursor-pointer ${
+              studioMode === 'ai-prompt'
+                ? 'bg-[#53FC18] text-[#090B0D] shadow-[0_0_16px_rgba(83,252,24,0.25)]'
+                : 'text-slate-300 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <Wand2 className="h-3.5 w-3.5" />
+            <span>AI Intro Generator (Prompt)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStudioMode('timeline-studio')}
+            data-testid="intro-mode-timeline-btn"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition cursor-pointer ${
+              studioMode === 'timeline-studio'
+                ? 'bg-[#53FC18] text-[#090B0D] shadow-[0_0_16px_rgba(83,252,24,0.25)]'
+                : 'text-slate-300 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            <span>Timeline & Template Studio</span>
+          </button>
+        </div>
+
+        <span className="text-[11px] text-slate-400 px-2">
+          100% Free • Client-Side Rendering • No Watermarks
+        </span>
+      </div>
+
+      {studioMode === 'ai-prompt' ? (
+        <AiIntroGeneratorView showToast={showToast} />
+      ) : (
+        <>
       {/* Studio Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -403,6 +449,8 @@ export const IntroStudioPage: React.FC<IntroStudioPageProps> = ({
           }
         />
       </div>
+        </>
+      )}
     </div>
   );
 };
