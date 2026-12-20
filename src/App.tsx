@@ -55,6 +55,25 @@ import { MyDesignsPage } from './components/MyDesignsPage';
 import { ExportHistoryPage } from './components/ExportHistoryPage';
 import { SettingsPage } from './components/SettingsPage';
 import { ObsGuideSection } from './components/ObsGuideSection';
+import { IntroStudioPage } from './components/intro/IntroStudioPage';
+import { createDefaultIntroProject } from './data/introTemplates';
+import type { IntroExportResult } from './engine/intro/introExportEngine';
+import type {
+  IntroExportConfig,
+  IntroExportHistoryItem,
+  IntroProject,
+} from './types/intro';
+import { clearAllIntroMedia } from './utils/introMediaDb';
+import {
+  clearIntroStoredData,
+  loadActiveIntroProject,
+  loadIntroExportHistory,
+  loadSavedIntroProjects,
+  normalizeIntroProject,
+  saveActiveIntroProject,
+  saveIntroExportHistory,
+  saveIntroProjectsList,
+} from './utils/introStorage';
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<UserSettings>(() => loadUserSettings());
@@ -65,6 +84,17 @@ export const App: React.FC = () => {
   const [exportHistory, setExportHistory] = useState<ExportHistoryItem[]>(() =>
     loadExportHistory()
   );
+
+  // Independent Intro Video Creator state
+  const [introProject, setIntroProject] = useState<IntroProject>(() =>
+    loadActiveIntroProject()
+  );
+  const [savedIntroProjects, setSavedIntroProjects] = useState<IntroProject[]>(
+    () => loadSavedIntroProjects()
+  );
+  const [introExportHistory, setIntroExportHistory] = useState<
+    IntroExportHistoryItem[]
+  >(() => loadIntroExportHistory());
 
   const initialBackdrop = loadBackdropPreference();
   const [backdropMode, setBackdropMode] = useState<PreviewBackdropMode>(
@@ -110,6 +140,18 @@ export const App: React.FC = () => {
   useEffect(() => {
     saveUserSettings(settings);
   }, [settings]);
+
+  useEffect(() => {
+    saveActiveIntroProject(introProject);
+  }, [introProject]);
+
+  useEffect(() => {
+    saveIntroProjectsList(savedIntroProjects);
+  }, [savedIntroProjects]);
+
+  useEffect(() => {
+    saveIntroExportHistory(introExportHistory);
+  }, [introExportHistory]);
 
   useEffect(() => {
     saveBackdropPreference({ mode: backdropMode, customColor });
@@ -271,12 +313,106 @@ export const App: React.FC = () => {
 
   const handleResetAllData = useCallback(() => {
     clearAllStoredData();
+    clearIntroStoredData();
+    void clearAllIntroMedia();
     const fresh = createDefaultProject();
     setProject(fresh);
     setSavedDesigns([]);
     setExportHistory([]);
+    setIntroProject(createDefaultIntroProject());
+    setSavedIntroProjects([]);
+    setIntroExportHistory([]);
     showToast('Local storage cleared');
   }, [showToast]);
+
+  const handleUpdateIntroProject = useCallback(
+    (updater: (prev: IntroProject) => IntroProject) => {
+      setIntroProject((prev) => ({
+        ...updater(prev),
+        updatedAt: new Date().toISOString(),
+      }));
+    },
+    []
+  );
+
+  const handleSaveIntroProject = useCallback(
+    (customName?: string) => {
+      const now = new Date().toISOString();
+      const name = customName?.trim() || introProject.name || 'My Gaming Intro';
+      const copy: IntroProject = {
+        ...introProject,
+        id: crypto.randomUUID ? crypto.randomUUID() : `intro_${Date.now()}`,
+        name,
+        updatedAt: now,
+      };
+      setIntroProject((p) => ({ ...p, name, updatedAt: now }));
+      setSavedIntroProjects((prev) => [copy, ...prev]);
+      showToast(`Saved "${name}" to Intro Projects`);
+    },
+    [introProject, showToast]
+  );
+
+  const handleRenameIntroProject = useCallback((id: string, name: string) => {
+    setSavedIntroProjects((prev) =>
+      prev.map((p) =>
+        p.id === id ? { ...p, name, updatedAt: new Date().toISOString() } : p
+      )
+    );
+  }, []);
+
+  const handleDuplicateIntroProject = useCallback(
+    (id: string) => {
+      const found = savedIntroProjects.find((p) => p.id === id);
+      if (!found) return;
+      const copy: IntroProject = {
+        ...found,
+        id: crypto.randomUUID ? crypto.randomUUID() : `intro_${Date.now()}`,
+        name: `${found.name} (Copy)`,
+        updatedAt: new Date().toISOString(),
+      };
+      setSavedIntroProjects((prev) => [copy, ...prev]);
+      showToast(`Duplicated "${found.name}"`);
+    },
+    [savedIntroProjects, showToast]
+  );
+
+  const handleDeleteIntroProject = useCallback(
+    (id: string) => {
+      setSavedIntroProjects((prev) => prev.filter((p) => p.id !== id));
+      showToast('Intro project removed');
+    },
+    [showToast]
+  );
+
+  const handleIntroExportComplete = useCallback(
+    (
+      result: IntroExportResult,
+      downloadUrl: string,
+      cfg: IntroExportConfig
+    ) => {
+      const item: IntroExportHistoryItem = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `intro_exp_${Date.now()}`,
+        projectId: introProject.id,
+        projectName: introProject.name,
+        templateId: introProject.templateId,
+        format: cfg.format,
+        width: result.width,
+        height: result.height,
+        fps: result.fps,
+        duration: result.duration,
+        fileSizeBytes: result.blob.size,
+        alphaVerified: result.alphaVerified,
+        hasAudio: result.hasAudio,
+        engineUsed: result.engineUsed,
+        createdAt: new Date().toISOString(),
+        filename: result.filename,
+        downloadUrl,
+      };
+      setIntroExportHistory((prev) => [item, ...prev]);
+      showToast(`Exported ${result.filename}`);
+    },
+    [introProject.id, introProject.name, introProject.templateId, showToast]
+  );
 
   return (
     <div className="min-h-screen bg-[#090B0D] text-white flex">
@@ -463,6 +599,23 @@ export const App: React.FC = () => {
             <TemplateLibrary
               project={project}
               onSelectTemplate={handleSelectTemplate}
+            />
+          )}
+
+          {activeSection === 'intro-creator' && (
+            <IntroStudioPage
+              project={introProject}
+              savedProjects={savedIntroProjects}
+              onUpdateProject={handleUpdateIntroProject}
+              onReplaceProject={(next) =>
+                setIntroProject(normalizeIntroProject(next))
+              }
+              onSaveProject={handleSaveIntroProject}
+              onRenameProject={handleRenameIntroProject}
+              onDuplicateProject={handleDuplicateIntroProject}
+              onDeleteProject={handleDeleteIntroProject}
+              onExportComplete={handleIntroExportComplete}
+              showToast={showToast}
             />
           )}
 

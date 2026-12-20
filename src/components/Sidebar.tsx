@@ -7,6 +7,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Video,
   X,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -27,7 +28,8 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'templates', label: 'Kick Templates', icon: Layers },
+  { id: 'templates', label: 'Kick Banner Generator', icon: Layers },
+  { id: 'intro-creator', label: 'Intro Video Creator', icon: Video },
   { id: 'designs', label: 'My Designs', icon: FolderHeart },
   { id: 'exports', label: 'Export History', icon: History },
   { id: 'settings', label: 'Settings', icon: Settings },

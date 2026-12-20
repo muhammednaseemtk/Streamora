@@ -1,6 +1,7 @@
 export type NavSection =
   | 'dashboard'
   | 'templates'
+  | 'intro-creator'
   | 'designs'
   | 'exports'
   | 'settings';
