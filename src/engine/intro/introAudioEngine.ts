@@ -58,6 +58,54 @@ export function createBuiltinSfxBuffer(
   return buffer;
 }
 
+export function createCinematicElectronicMusicBuffer(
+  ctx: BaseAudioContext,
+  durationSeconds = 15
+): AudioBuffer {
+  const sampleRate = ctx.sampleRate || 44100;
+  const dur = Math.max(1, durationSeconds);
+  const length = Math.floor(sampleRate * dur);
+  const buffer = ctx.createBuffer(2, length, sampleRate);
+  const left = buffer.getChannelData(0);
+  const right = buffer.getChannelData(1);
+
+  // Dark D-minor cinematic electronic progression (D2 -> Bb1 -> C2 -> A1)
+  const bassNotes = [73.42, 58.27, 65.41, 55.0];
+  const arpNotes = [293.66, 349.23, 440.0, 523.25, 440.0, 349.23];
+
+  for (let i = 0; i < length; i++) {
+    const t = i / sampleRate;
+    const bar = Math.floor(t / 3.75) % bassNotes.length;
+    const bassFreq = bassNotes[bar];
+
+    // Deep sub-bass pulse (eighth-note pump)
+    const beatPhase = (t * 2) % 1;
+    const sidechain = 0.35 + 0.65 * Math.pow(beatPhase, 0.45);
+    const subBass =
+      (Math.sin(2 * Math.PI * bassFreq * t) * 0.45 +
+        Math.sin(2 * Math.PI * bassFreq * 2 * t) * 0.15) *
+      sidechain;
+
+    // Wide atmospheric synth pad
+    const padL =
+      Math.sin(2 * Math.PI * (bassFreq * 4) * t) * 0.14 +
+      Math.sin(2 * Math.PI * (bassFreq * 6.01) * t) * 0.08;
+    const padR =
+      Math.sin(2 * Math.PI * (bassFreq * 3.99) * t) * 0.14 +
+      Math.sin(2 * Math.PI * (bassFreq * 5.99) * t) * 0.08;
+
+    // Futuristic 16th-note arpeggio
+    const arpStep = Math.floor(t * 4) % arpNotes.length;
+    const arpEnv = Math.exp(-((t * 4) % 1) * 4.5);
+    const arp = Math.sin(2 * Math.PI * arpNotes[arpStep] * t) * 0.12 * arpEnv;
+
+    left[i] = Math.max(-1, Math.min(1, subBass + padL + arp));
+    right[i] = Math.max(-1, Math.min(1, subBass + padR + arp));
+  }
+
+  return buffer;
+}
+
 async function decodeMediaAudio(
   ctx: BaseAudioContext,
   mediaId: string | null

@@ -22,6 +22,7 @@ import { verifyWebMAlpha } from '../exportEngine';
 import {
   audioBufferToWavBytes,
   createBuiltinSfxBuffer,
+  createCinematicElectronicMusicBuffer,
 } from './introAudioEngine';
 import type {
   IntroExportProgress,
@@ -62,7 +63,7 @@ export async function mixAiIntroAudioToBuffer(
   if (project.audio.masterMuted) return null;
 
   const { slots } = computeSceneTimeline(project.scenes);
-  const hasMusic = Boolean(project.audio.musicMediaId);
+  const hasMusic = project.audio.musicVolume > 0;
   const hasSceneSfx = slots.some((s) => s.scene.audioSfx !== 'none');
 
   if (!hasMusic && !hasSceneSfx) return null;
@@ -71,12 +72,20 @@ export async function mixAiIntroAudioToBuffer(
   const offline = new OfflineAudioContext(2, totalSamples, sampleRate);
   let hasSource = false;
 
-  if (project.audio.musicMediaId) {
+  if (hasMusic) {
     try {
-      const rec = await getMediaBlob(project.audio.musicMediaId);
-      if (rec) {
-        const arr = await rec.blob.arrayBuffer();
-        const buf = await offline.decodeAudioData(arr.slice(0));
+      let buf: AudioBuffer | null = null;
+      if (project.audio.musicMediaId) {
+        const rec = await getMediaBlob(project.audio.musicMediaId);
+        if (rec) {
+          const arr = await rec.blob.arrayBuffer();
+          buf = await offline.decodeAudioData(arr.slice(0));
+        }
+      } else {
+        buf = createCinematicElectronicMusicBuffer(offline, durationSeconds);
+      }
+
+      if (buf) {
         hasSource = true;
         const src = offline.createBufferSource();
         src.buffer = buf;
